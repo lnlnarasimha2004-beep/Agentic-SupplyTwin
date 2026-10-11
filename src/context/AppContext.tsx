@@ -1,12 +1,14 @@
-import { createContext, ReactNode, useContext, useState } from "react";
+import { createContext, ReactNode, useContext, useRef, useState } from "react";
 import { Edge, Node } from "reactflow";
 import { toast } from "sonner";
 import {
   DecisionResult,
   DecisionWeights,
   DEFAULT_WEIGHTS,
+  NetworkImpactResult,
   normalizeWeights,
   runDecision,
+  runNetworkImpact,
 } from "../engine";
 import { toGraph } from "../lib/toGraph";
 import type { DisruptionScenario, SupplyChainData } from "../types/supply";
@@ -18,6 +20,22 @@ interface GraphData {
 
 type DataSource = "demo" | "upload" | null;
 
+export interface RunHistoryItem {
+  id: string;
+  timestamp: number;
+  scenarioId: string;
+  scenarioName: string;
+  destinationId: string;
+  destinationName: string;
+  weights: DecisionWeights;
+  weightsSummary: string;
+  bestRoute: string;
+  deltaCost: number;
+  deltaDays: number;
+  retailersAffected: number;
+  totalRetailers: number;
+}
+
 interface AppState {
   supplyData: SupplyChainData | null;
   dataSource: DataSource;
@@ -28,6 +46,9 @@ interface AppState {
   scenarioId: string;
   weights: DecisionWeights;
   decisionResult: DecisionResult | null;
+  networkImpact: NetworkImpactResult | null;
+  customScenarios: DisruptionScenario[];
+  runHistory: RunHistoryItem[];
   previewPathId: string | null;
   setDestinationId: (destinationId: string) => void;
   setScenarioId: (scenarioId: string) => void;
@@ -41,7 +62,13 @@ interface AppState {
   clearData: () => void;
   setOriginalGraph: (data: GraphData | null) => void;
   setModifiedGraph: (data: GraphData | null) => void;
+  addCustomScenario: (scenario: DisruptionScenario) => void;
+  rerunHistoryItem: (item: RunHistoryItem) => void;
+  clearHistory: () => void;
+  selectRetailer: (retailerId: string) => void;
+  allScenarios: DisruptionScenario[];
 }
+
 
 const AppContext = createContext<AppState | undefined>(undefined);
 const typeOf = (type: string) => type.trim().toLowerCase();
@@ -145,7 +172,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [scenarioId, setScenarioId] = useState("none");
   const [weights, setWeightsState] = useState<DecisionWeights>(DEFAULT_WEIGHTS);
   const [decisionResult, setDecisionResult] = useState<DecisionResult | null>(null);
+  const [networkImpact, setNetworkImpact] = useState<NetworkImpactResult | null>(null);
+  const [customScenarios, setCustomScenarios] = useState<DisruptionScenario[]>([]);
+  const [runHistory, setRunHistory] = useState<RunHistoryItem[]>([]);
   const [previewPathId, setPreviewPathId] = useState<string | null>(null);
+  const historyCounterRef = useRef(0);
+
+  const allScenarios = [
+    ...(supplyData?.disruptionScenarios ?? []),
+    ...customScenarios,
+  ];
 
   const setWeights = (nextWeights: DecisionWeights) => {
     setWeightsState(normalizeWeights(nextWeights));
@@ -153,6 +189,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetWeights = () => {
     setWeightsState(DEFAULT_WEIGHTS);
+  };
+
+  const addCustomScenario = (scenario: DisruptionScenario) => {
+    if (customScenarios.length >= 20) {
+      toast.error("Maximum 20 custom incidents reached for this session.");
+      return;
+    }
+    setCustomScenarios((prev) => [...prev, scenario]);
+    setScenarioId(scenario.scenario_id);
+    toast.success(`Custom incident "${scenario.name}" added and selected.`);
+  };
+
+  const clearHistory = () => {
+    setRunHistory([]);
+    toast.success("Run history cleared.");
+  };
+
+  const selectRetailer = (retailerId: string) => {
+    setDestinationId(retailerId);
+    if (networkImpact && supplyData) {
+      const found = networkImpact.retailers.find((r) => r.retailerId === retailerId);
+      if (found) {
+        setDecisionResult(found.decisionResult);
+        setModifiedGraph(graphForDecision(supplyData, found.decisionResult));
+        if (found.disruptedBestPath) {
+          setPreviewPathId(found.disruptedBestPath.pathId);
+        } else {
+          setPreviewPathId(null);
+        }
+      }
+    }
   };
 
   const runSimulation = () => {
@@ -163,6 +230,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     setSimulationStatus("running");
     setDecisionResult(null);
+    setNetworkImpact(null);
     setPreviewPathId(null);
     setModifiedGraph(originalGraph);
 
@@ -170,9 +238,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const scenario =
         scenarioId === "none"
           ? null
-          : supplyData.disruptionScenarios.find(
-              (candidate) => candidate.scenario_id === scenarioId,
-            ) ?? null;
+          : allScenarios.find((candidate) => candidate.scenario_id === scenarioId) ?? null;
+
       const result = runDecision({
         data: supplyData,
         scenario,
@@ -180,9 +247,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
         weights,
       });
 
+      const impact = runNetworkImpact({
+        data: supplyData,
+        scenario,
+        weights,
+      });
+
       setDecisionResult(result);
+      setNetworkImpact(impact);
       setModifiedGraph(graphForDecision(supplyData, result));
       setSimulationStatus("completed");
+
+      // Record in run history
+      const destNode = supplyData.locations.find((l) => l.id === destinationId);
+      const destName = destNode ? `${destNode.name} (${destNode.id})` : destinationId;
+      const weightsSummary = `C:${Math.round(weights.cost * 100)}% T:${Math.round(weights.time * 100)}% R:${Math.round(weights.risk * 100)}% Rel:${Math.round(weights.reliability * 100)}%`;
+      const bestRoute = result.disrupted?.pathId ?? (result.feasible ? "N/A" : "No feasible route");
+
+      historyCounterRef.current += 1;
+      const historyItem: RunHistoryItem = {
+        id: `run-${Date.now()}-${historyCounterRef.current}`,
+        timestamp: Date.now(),
+        scenarioId: scenario ? scenario.scenario_id : "none",
+        scenarioName: scenario ? `${scenario.scenario_id}: ${scenario.name}` : "No disruption",
+        destinationId,
+        destinationName: destName,
+        weights: { ...weights },
+        weightsSummary,
+        bestRoute,
+        deltaCost: result.deltaCost,
+        deltaDays: result.deltaDays,
+        retailersAffected: impact.retailersAffected,
+        totalRetailers: impact.totalRetailers,
+      };
+
+      setRunHistory((prev) => [historyItem, ...prev].slice(0, 20));
+    }, 600);
+  };
+
+  const rerunHistoryItem = (item: RunHistoryItem) => {
+    if (!supplyData) return;
+    setScenarioId(item.scenarioId);
+    setDestinationId(item.destinationId);
+    setWeightsState(item.weights);
+
+    setSimulationStatus("running");
+    setDecisionResult(null);
+    setNetworkImpact(null);
+    setPreviewPathId(null);
+    setModifiedGraph(originalGraph);
+
+    window.setTimeout(() => {
+      const scenario =
+        item.scenarioId === "none"
+          ? null
+          : allScenarios.find((c) => c.scenario_id === item.scenarioId) ?? null;
+
+      const result = runDecision({
+        data: supplyData,
+        scenario,
+        destinationId: item.destinationId,
+        weights: item.weights,
+      });
+
+      const impact = runNetworkImpact({
+        data: supplyData,
+        scenario,
+        weights: item.weights,
+      });
+
+      setDecisionResult(result);
+      setNetworkImpact(impact);
+      setModifiedGraph(graphForDecision(supplyData, result));
+      setSimulationStatus("completed");
+
+      const destNode = supplyData.locations.find((l) => l.id === item.destinationId);
+      historyCounterRef.current += 1;
+      const historyItem: RunHistoryItem = {
+        id: `run-${Date.now()}-${historyCounterRef.current}`,
+        timestamp: Date.now(),
+        scenarioId: item.scenarioId,
+        scenarioName: item.scenarioName,
+        destinationId: item.destinationId,
+        destinationName: destNode ? `${destNode.name} (${destNode.id})` : item.destinationId,
+        weights: { ...item.weights },
+        weightsSummary: item.weightsSummary,
+        bestRoute: result.disrupted?.pathId ?? (result.feasible ? "N/A" : "No feasible route"),
+        deltaCost: result.deltaCost,
+        deltaDays: result.deltaDays,
+        retailersAffected: impact.retailersAffected,
+        totalRetailers: impact.totalRetailers,
+      };
+
+      setRunHistory((prev) => [historyItem, ...prev].slice(0, 20));
     }, 600);
   };
 
@@ -195,6 +352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setScenarioId(scenario.scenario_id);
     setSimulationStatus("running");
     setDecisionResult(null);
+    setNetworkImpact(null);
     setPreviewPathId(null);
     setModifiedGraph(originalGraph);
 
@@ -206,15 +364,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
         weights,
       });
 
+      const impact = runNetworkImpact({
+        data: supplyData,
+        scenario,
+        weights,
+      });
+
       setDecisionResult(result);
+      setNetworkImpact(impact);
       setModifiedGraph(graphForDecision(supplyData, result));
       setSimulationStatus("completed");
+
+      const destNode = supplyData.locations.find((l) => l.id === destinationId);
+      const destName = destNode ? `${destNode.name} (${destNode.id})` : destinationId;
+      const weightsSummary = `C:${Math.round(weights.cost * 100)}% T:${Math.round(weights.time * 100)}% R:${Math.round(weights.risk * 100)}% Rel:${Math.round(weights.reliability * 100)}%`;
+      const bestRoute = result.disrupted?.pathId ?? (result.feasible ? "N/A" : "No feasible route");
+
+      historyCounterRef.current += 1;
+      const historyItem: RunHistoryItem = {
+        id: `run-${Date.now()}-${historyCounterRef.current}`,
+        timestamp: Date.now(),
+        scenarioId: scenario.scenario_id,
+        scenarioName: `${scenario.scenario_id}: ${scenario.name}`,
+        destinationId,
+        destinationName: destName,
+        weights: { ...weights },
+        weightsSummary,
+        bestRoute,
+        deltaCost: result.deltaCost,
+        deltaDays: result.deltaDays,
+        retailersAffected: impact.retailersAffected,
+        totalRetailers: impact.totalRetailers,
+      };
+
+      setRunHistory((prev) => [historyItem, ...prev].slice(0, 20));
     }, 600);
   };
 
   const resetSimulation = () => {
     setSimulationStatus("idle");
     setDecisionResult(null);
+    setNetworkImpact(null);
     setPreviewPathId(null);
     setModifiedGraph(originalGraph);
   };
@@ -233,7 +423,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setScenarioId("none");
     setWeightsState(DEFAULT_WEIGHTS);
     setDecisionResult(null);
+    setNetworkImpact(null);
     setPreviewPathId(null);
+    setCustomScenarios([]);
+    setRunHistory([]);
   };
 
   const clearData = () => {
@@ -246,7 +439,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setScenarioId("none");
     setWeightsState(DEFAULT_WEIGHTS);
     setDecisionResult(null);
+    setNetworkImpact(null);
     setPreviewPathId(null);
+    setCustomScenarios([]);
+    setRunHistory([]);
   };
 
   return (
@@ -261,6 +457,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         scenarioId,
         weights,
         decisionResult,
+        networkImpact,
+        customScenarios,
+        runHistory,
         previewPathId,
         setDestinationId,
         setScenarioId,
@@ -274,6 +473,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         clearData,
         setOriginalGraph,
         setModifiedGraph,
+        addCustomScenario,
+        rerunHistoryItem,
+        clearHistory,
+        selectRetailer,
+        allScenarios,
       }}
     >
       {children}
@@ -288,3 +492,4 @@ export function useAppContext() {
   }
   return context;
 }
+

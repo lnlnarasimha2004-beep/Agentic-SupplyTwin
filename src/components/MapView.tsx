@@ -240,6 +240,7 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
     destinationId,
     previewPathId,
     simulateAdHocScenario,
+    networkImpact,
   } = useAppContext();
   const [legendOpen, setLegendOpen] = useState(false);
   const [fallbackNoticeVisible, setFallbackNoticeVisible] = useState(true);
@@ -247,6 +248,11 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
   const [zoom, setZoom] = useState(4);
   const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY?.trim();
   const useCartoTiles = Boolean(cartoApiKey);
+
+  const retailerImpactMap = useMemo(() => {
+    if (!networkImpact) return new Map<string, string>();
+    return new Map(networkImpact.retailers.map((r) => [r.retailerId, r.status]));
+  }, [networkImpact]);
 
   const nodes = useMemo(() => supplyData?.locations ?? [], [supplyData]);
   const drawableNodes = useMemo(() => nodes.filter(hasCoords), [nodes]);
@@ -453,6 +459,37 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
               pathOptions={{ color: "#f97316", weight: 2, fillOpacity: 0, opacity: 0.8 }}
             />
           ))}
+
+        {/* Network impact status colour rings for retailers: red unreachable, amber degraded, blue rerouted */}
+        {drawableNodes
+          .filter((node) => typeOf(node.type) === "retailer")
+          .map((node) => {
+            const status = retailerImpactMap.get(node.id);
+            if (!status || status === "unaffected") return null;
+            const ringColor =
+              status === "unreachable"
+                ? "#ef4444"
+                : status === "degraded"
+                  ? "#f59e0b"
+                  : status === "rerouted"
+                    ? "#3b82f6"
+                    : null;
+            if (!ringColor) return null;
+            return (
+              <CircleMarker
+                key={`retailer-status-${node.id}`}
+                center={latLng(node)}
+                radius={22}
+                pathOptions={{
+                  color: ringColor,
+                  weight: 3.5,
+                  fillOpacity: 0.15,
+                  opacity: 0.95,
+                  dashArray: status === "unreachable" ? "4 4" : undefined,
+                }}
+              />
+            );
+          })}
       </MapContainer>
 
       {!useCartoTiles && fallbackNoticeVisible && (
@@ -492,6 +529,9 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
                 </div>
               ))}
               <div className="pt-2 border-t border-white/10 space-y-1">
+                <p><span className="text-red-400 font-bold">Red ring</span> unreachable retailer</p>
+                <p><span className="text-amber-400 font-bold">Amber ring</span> degraded retailer</p>
+                <p><span className="text-blue-400 font-bold">Blue ring</span> rerouted retailer</p>
                 <p><span className="text-brand-blue">Blue thick</span> chosen route</p>
                 <p><span className="text-yellow-400">Amber</span> degraded route</p>
                 <p><span className="text-red-400">Red dashed</span> offline route</p>

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { applyDisruption, runDecision } from "../src/engine";
+import { applyDisruption, runDecision, runNetworkImpact } from "../src/engine";
 import { validateSupplyChainCsv } from "../src/lib/validate";
 import type { DisruptionScenario, Route } from "../src/types/supply";
 
@@ -137,6 +137,67 @@ check(
   timeOnly.disrupted?.metrics.totalDays === fastestDays,
 );
 
+// Network impact tests
+const t0 = performance.now();
+const netBaseline = runNetworkImpact({ data, scenario: null });
+const netBaselineDuration = performance.now() - t0;
+
+check(
+  "network impact scenario 'none' gives all retailers unaffected and zero impact",
+  netBaseline.totalRetailers > 0 &&
+    netBaseline.retailersAffected === 0 &&
+    netBaseline.estimatedWeeklyCostImpact === 0 &&
+    netBaseline.retailers.every((r) => r.status === "unaffected" && r.deltaCost === 0 && r.deltaDays === 0),
+);
+
+check(
+  "network impact completes within 1000ms",
+  netBaselineDuration < 1000,
+  `took ${netBaselineDuration.toFixed(1)}ms`,
+);
+
+let allScenariosPassed = true;
+for (const id of ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08"]) {
+  try {
+    const sc = scenario(id);
+    const res = runNetworkImpact({ data, scenario: sc });
+    if (!res || res.retailers.length === 0) {
+      allScenariosPassed = false;
+    }
+  } catch {
+    allScenariosPassed = false;
+  }
+}
+check("network impact runs D01..D08 without errors", allScenariosPassed);
+
+const netD02 = runNetworkImpact({ data, scenario: scenario("D02") });
+const d02HasNoS2 = netD02.retailers.every((r) => {
+  if (!r.disruptedBestPath) return true;
+  return !r.disruptedBestPath.nodeIds.includes("S2");
+});
+check("scenario D02 never leaves S2 in any disrupted path across all retailers", d02HasNoS2);
+
+const netNoDest = runNetworkImpact({ data, scenario: removeDestinationInbound });
+const r1Impact = netNoDest.retailers.find((r) => r.retailerId === destinationId);
+const otherRetailersComputed = netNoDest.retailers
+  .filter((r) => r.retailerId !== destinationId)
+  .some((r) => r.status !== "unreachable");
+check(
+  "scenario removing every route into one retailer marks it unreachable while others are still computed",
+  Boolean(r1Impact && r1Impact.status === "unreachable" && otherRetailersComputed),
+);
+
+check(
+  "network impact aggregate counts equal the sum of per-retailer statuses",
+  netD02.unaffectedCount + netD02.reroutedCount + netD02.degradedCount + netD02.unreachableCount ===
+    netD02.totalRetailers &&
+    netD02.retailersAffected === netD02.reroutedCount + netD02.degradedCount + netD02.unreachableCount &&
+    netD02.unaffectedCount === netD02.retailers.filter((r) => r.status === "unaffected").length &&
+    netD02.reroutedCount === netD02.retailers.filter((r) => r.status === "rerouted").length &&
+    netD02.degradedCount === netD02.retailers.filter((r) => r.status === "degraded").length &&
+    netD02.unreachableCount === netD02.retailers.filter((r) => r.status === "unreachable").length,
+);
+
 for (const result of checks) {
   console.log(`${result.passed ? "PASS" : "FAIL"} ${result.name}${result.detail ? ` - ${result.detail}` : ""}`);
 }
@@ -144,3 +205,4 @@ for (const result of checks) {
 if (checks.some((result) => !result.passed)) {
   process.exitCode = 1;
 }
+

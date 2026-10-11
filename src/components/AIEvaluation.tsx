@@ -30,7 +30,7 @@ interface AIEvaluationProps {
 }
 
 export default function AIEvaluation({ variant = "footer" }: AIEvaluationProps) {
-  const { simulationStatus, decisionResult, scenarioId, weights } = useAppContext();
+  const { simulationStatus, decisionResult, scenarioId, weights, networkImpact } = useAppContext();
   const [logOpen, setLogOpen] = useState(false);
   const explanation = decisionResult ? buildExplanation(decisionResult) : "";
 
@@ -42,6 +42,33 @@ export default function AIEvaluation({ variant = "footer" }: AIEvaluationProps) 
 
     const best = decisionResult.disrupted;
     const baseline = decisionResult.baseline;
+    const networkSection = networkImpact
+      ? [
+          "",
+          "==================================================",
+          "Network-Wide Impact Analysis",
+          "==================================================",
+          `Total Retailers: ${networkImpact.totalRetailers}`,
+          `Retailers Affected: ${networkImpact.retailersAffected} / ${networkImpact.totalRetailers} (${(networkImpact.retailersAffectedRate * 100).toFixed(1)}%)`,
+          `  - Unaffected: ${networkImpact.unaffectedCount}`,
+          `  - Rerouted: ${networkImpact.reroutedCount}`,
+          `  - Degraded: ${networkImpact.degradedCount}`,
+          `  - Unreachable: ${networkImpact.unreachableCount}`,
+          `Estimated Weekly Cost Impact (modelled): ${money(networkImpact.estimatedWeeklyCostImpact)}`,
+          `Worst-Hit Retailer: ${networkImpact.worstHitRetailer ? `${networkImpact.worstHitRetailer.retailerName} (${networkImpact.worstHitRetailer.retailerId}) | Status: ${networkImpact.worstHitRetailer.status} | Delta Cost: ${money(networkImpact.worstHitRetailer.deltaCost)}` : "None"}`,
+          `Candidate Paths Lost: ${networkImpact.totalBaselineCandidatesLost} / ${networkImpact.totalBaselineCandidates} (${(networkImpact.shareOfCandidatePathsLost * 100).toFixed(1)}%)`,
+          `Removed Nodes: ${networkImpact.removedNodes.map((n) => `${n.name} (${n.id})`).join(", ") || "None"}`,
+          `Routes Affected: ${networkImpact.removedRoutesCount} removed, ${networkImpact.degradedRoutesCount} degraded`,
+          "",
+          "Retailer Breakdown Table:",
+          "Retailer | Status | Baseline Route | Disrupted Route | Delta Cost | Delta Days",
+          ...networkImpact.retailers.map(
+            (r) =>
+              `${r.retailerName} (${r.retailerId}) | ${r.status} | ${r.baselineBestPath?.pathId ?? "N/A"} | ${r.disruptedBestPath?.pathId ?? "No feasible route"} | ${r.status === "unreachable" ? "N/A" : money(r.deltaCost)} | ${r.status === "unreachable" ? "N/A" : `${r.deltaDays.toFixed(1)}d`}`,
+          ),
+        ]
+      : [];
+
     const report = [
       "Agentic SupplyTwin Simulation Report",
       "",
@@ -60,10 +87,12 @@ export default function AIEvaluation({ variant = "footer" }: AIEvaluationProps) 
       ...decisionResult.rankedCandidates.slice(0, 5).map((candidate, index) =>
         `${index + 1}. ${candidate.pathId} | ${candidate.status} | score ${candidate.weightedScore.toFixed(3)} | cost ${money(candidate.metrics.totalCost)} | days ${candidate.metrics.totalDays.toFixed(1)}`,
       ),
+      ...networkSection,
       "",
       "Log:",
       ...decisionResult.log,
     ].join("\n");
+
 
     const element = document.createElement("a");
     const file = new Blob([report], { type: "text/plain" });

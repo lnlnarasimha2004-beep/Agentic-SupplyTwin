@@ -219,3 +219,12 @@ export type { DecisionResult, DecisionWeights, RankedCandidate } from "./types";
 export { applyDisruption } from "./applyDisruption";
 export { enumeratePaths } from "./enumeratePaths";
 export { DEFAULT_WEIGHTS, normalizeWeights, rankCandidates } from "./coordinator";
+export { runNetworkImpact } from "./networkImpact";
+export type {
+  RetailerImpactStatus,
+  RetailerImpact,
+  NetworkImpactAggregates,
+  NetworkImpactResult,
+  RunNetworkImpactInput,
+} from "./networkImpact";
+

@@ -6,10 +6,13 @@ import {
   RefreshCw,
   ChevronDown,
   X,
+  PlusCircle,
 } from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
 import type { DecisionWeights } from "../engine";
 import { useAppContext } from "../context/AppContext";
+import IncidentBuilder from "./IncidentBuilder";
 
 const typeOf = (type: string) => type.trim().toLowerCase();
 const formatPct = (value: number) => `${Math.round(value * 100)}%`;
@@ -35,13 +38,17 @@ export default function Sidebar({ className, onClose, isMobileTab }: SidebarProp
     dataSource,
     supplyData,
     decisionResult,
+    allScenarios,
   } = useAppContext();
+
+  const [isIncidentBuilderOpen, setIsIncidentBuilderOpen] = useState(false);
 
   const retailers =
     supplyData?.locations.filter((location) => typeOf(location.type) === "retailer") ?? [];
-  const scenarios = supplyData?.disruptionScenarios ?? [];
+  const scenarios = allScenarios;
   const bestRisk = decisionResult?.disrupted?.metrics.pathRisk ?? 0;
   const costChange = decisionResult?.deltaCostPct ?? 0;
+
 
   const updateWeight = (key: keyof DecisionWeights, percent: number) => {
     const nextValue = Math.max(0, Math.min(1, percent / 100));
@@ -154,6 +161,16 @@ export default function Sidebar({ className, onClose, isMobileTab }: SidebarProp
               </select>
               <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none group-focus-within:rotate-180 transition-transform" />
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsIncidentBuilderOpen(true)}
+              className="w-full h-10 min-h-[44px] px-3 rounded-xl border border-dashed border-brand-purple/40 hover:border-brand-purple/80 bg-brand-purple/5 hover:bg-brand-purple/10 text-xs font-semibold text-brand-purple flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              Report disruption
+            </button>
+
             {scenarios.length === 0 && (
               <p className="text-[10px] text-gray-500 px-1">
                 No scenarios file was loaded.
@@ -257,6 +274,11 @@ export default function Sidebar({ className, onClose, isMobileTab }: SidebarProp
           Reset Parameters
         </button>
       </div>
+
+      <IncidentBuilder
+        isOpen={isIncidentBuilderOpen}
+        onClose={() => setIsIncidentBuilderOpen(false)}
+      />
     </aside>
   );
 }

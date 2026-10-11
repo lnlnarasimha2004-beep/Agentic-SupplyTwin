@@ -13,6 +13,7 @@ import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import AIEvaluation from "./AIEvaluation";
+import AuditLog from "./AuditLog";
 
 interface InsightCardProps {
   label: string;
@@ -300,8 +301,25 @@ export default function InsightsPanel({ className, isMobileTab }: InsightsPanelP
                         Re-run
                       </button>
                     </div>
-                    <div className="font-semibold text-white truncate text-[11px]">
-                      {item.scenarioName}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-white truncate text-[11px]">
+                        {item.scenarioName}
+                      </div>
+                      {item.decisionStatus && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 border ${
+                            item.decisionStatus === "Approved"
+                              ? "bg-green-500/10 text-green-400 border-green-500/20"
+                              : item.decisionStatus === "Rejected"
+                                ? "bg-red-500/10 text-red-400 border-red-500/20"
+                                : item.decisionStatus === "Pending approval"
+                                  ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                                  : "bg-white/5 text-gray-400 border-white/10"
+                          }`}
+                        >
+                          {item.decisionStatus}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-gray-400 truncate">
                       Dest: <span className="text-gray-300 font-medium">{item.destinationName}</span>
@@ -330,6 +348,9 @@ export default function InsightsPanel({ className, isMobileTab }: InsightsPanelP
             </div>
           )}
         </div>
+
+        {/* Audit Trail Log */}
+        <AuditLog />
 
         {isMobileTab && (
           <div className="pt-2">

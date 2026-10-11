@@ -10,7 +10,8 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "check:data": "esbuild ./scripts/checkSampleData.ts --bundle --platform=node --format=esm --outfile=.tmp/checkSampleData.mjs && node .tmp/checkSampleData.mjs",
-    "check:engine": "tsx scripts/checkEngine.ts"
+    "check:engine": "tsx scripts/checkEngine.ts",
+    "check:workflow": "tsx scripts/checkWorkflow.ts"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

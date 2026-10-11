@@ -10,6 +10,7 @@ import DigitalTwin from "./DigitalTwin";
 import InsightsPanel from "./InsightsPanel";
 import AIEvaluation from "./AIEvaluation";
 import DataOnboarding from "./DataOnboarding";
+import RouteMatrix from "./RouteMatrix";
 import { useAppContext } from "../context/AppContext";
 
 export default function DashboardContainer() {
@@ -40,9 +41,10 @@ export default function DashboardContainer() {
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="flex-grow flex h-full min-w-0"
+              className="flex-grow flex flex-col h-full min-w-0"
             >
               <DigitalTwin />
+              <RouteMatrix />
             </motion.div>
 
             <motion.div

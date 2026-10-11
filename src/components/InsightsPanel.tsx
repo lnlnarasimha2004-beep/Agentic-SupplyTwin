@@ -3,7 +3,7 @@ import {
   Warehouse,
   DollarSign,
   Clock,
-  ArrowUpRight,
+  ShieldAlert,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode } from "react";
@@ -14,16 +14,28 @@ interface InsightCardProps {
   value: string;
   icon: ReactNode;
   trend?: string;
+  trendTone?: "good" | "bad" | "neutral";
   accent: "blue" | "purple" | "green" | "red";
 }
 
-function InsightCard({ label, value, icon, trend, accent }: InsightCardProps) {
+const typeOf = (type: string) => type.trim().toLowerCase();
+const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+const days = (value: number) => `${value.toFixed(1)} days`;
+const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+function InsightCard({ label, value, icon, trend, trendTone = "neutral", accent }: InsightCardProps) {
   const accentColors = {
     blue: "text-brand-blue bg-brand-blue/10 border-brand-blue/20",
     purple: "text-brand-purple bg-brand-purple/10 border-brand-purple/20",
     green: "text-green-400 bg-green-400/10 border-green-500/20",
     red: "text-red-400 bg-red-400/10 border-red-500/20",
   };
+  const trendColor =
+    trendTone === "good"
+      ? "text-green-400"
+      : trendTone === "bad"
+        ? "text-red-400"
+        : "text-gray-400";
 
   return (
     <motion.div
@@ -39,29 +51,31 @@ function InsightCard({ label, value, icon, trend, accent }: InsightCardProps) {
         <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">
           {label}
         </p>
-        <div className="flex items-end justify-between">
+        <div className="flex items-end justify-between gap-2">
           <p className="text-[13px] font-bold text-white tracking-tight break-all leading-tight">
             {value}
           </p>
           {trend && (
-            <div className="flex items-center gap-1 text-[10px] font-bold text-green-400 mb-1">
-              <ArrowUpRight className="w-3 h-3" />
+            <div className={`text-[10px] font-bold mb-1 shrink-0 ${trendColor}`}>
               {trend}
             </div>
           )}
         </div>
-      </div>
-      <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        <div
-          className={`w-1.5 h-1.5 rounded-full ${accent.startsWith("b") ? "bg-brand-blue shadow-[0_0_8px_#0ea5e9]" : accent.startsWith("p") ? "bg-brand-purple shadow-[0_0_8px_#a855f7]" : "bg-green-500 shadow-[0_0_8px_#22c55e]"}`}
-        />
       </div>
     </motion.div>
   );
 }
 
 export default function InsightsPanel() {
-  const { agentResults, simulationStatus, selectedDisruption } = useAppContext();
+  const { decisionResult, simulationStatus, supplyData } = useAppContext();
+  const best = decisionResult?.disrupted;
+  const removedNodeIds = new Set(
+    decisionResult?.affectedAssets
+      .filter((effect) => effect.kind === "removed_node")
+      .map((effect) => effect.id) ?? [],
+  );
+  const suppliers =
+    supplyData?.locations.filter((location) => typeOf(location.type) === "supplier") ?? [];
 
   return (
     <aside id="decision-insights" className="w-[380px] p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
@@ -69,7 +83,7 @@ export default function InsightsPanel() {
         <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
           Decision Insights
         </h2>
-        {simulationStatus === "completed" && agentResults && (
+        {simulationStatus === "completed" && best && (
           <motion.span
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -84,25 +98,22 @@ export default function InsightsPanel() {
         <InsightCard
           label="Best Route"
           value={
-            simulationStatus === "completed" && agentResults
-              ? agentResults.route
+            best
+              ? best.pathId
               : simulationStatus === "running"
                 ? "Processing..."
-                : "Pending..."
+                : decisionResult?.feasible === false
+                  ? "No feasible path"
+                  : "Pending..."
           }
           icon={<Navigation className="w-5 h-5" />}
           accent="blue"
-          trend={
-            simulationStatus === "completed" && agentResults
-              ? "8% Faster"
-              : undefined
-          }
         />
         <InsightCard
           label="Top Supplier"
           value={
-            simulationStatus === "completed" && agentResults
-              ? agentResults.supplier
+            best
+              ? `${best.metrics.supplier.name} (${best.metrics.supplier.id})`
               : simulationStatus === "running"
                 ? "Processing..."
                 : "Pending..."
@@ -111,105 +122,70 @@ export default function InsightsPanel() {
           accent="purple"
         />
         <InsightCard
-          label="Delta Cost"
+          label="Total Cost"
           value={
-            simulationStatus === "completed" && agentResults
-              ? `$${(agentResults.cost / 1000).toFixed(2)}K`
+            best
+              ? money(best.metrics.totalCost)
               : simulationStatus === "running"
                 ? "Processing..."
                 : "Pending..."
           }
           icon={<DollarSign className="w-5 h-5" />}
-          accent="green"
+          accent={decisionResult && decisionResult.deltaCost > 0 ? "red" : "green"}
           trend={
-            simulationStatus === "completed" && agentResults ? "Saved 4%" : undefined
+            best
+              ? `${decisionResult!.deltaCost >= 0 ? "+" : ""}${money(decisionResult!.deltaCost)}`
+              : undefined
           }
+          trendTone={decisionResult && decisionResult.deltaCost > 0 ? "bad" : "good"}
         />
         <InsightCard
-          label="Time Est."
+          label="Total Days"
           value={
-            simulationStatus === "completed" && agentResults
-              ? `${agentResults.time} Days`
+            best
+              ? days(best.metrics.totalDays)
               : simulationStatus === "running"
                 ? "Processing..."
                 : "Pending..."
           }
           icon={<Clock className="w-5 h-5" />}
           accent="blue"
+          trend={
+            best
+              ? `${decisionResult!.deltaDays >= 0 ? "+" : ""}${decisionResult!.deltaDays.toFixed(1)}`
+              : undefined
+          }
+          trendTone={decisionResult && decisionResult.deltaDays > 0 ? "bad" : "good"}
         />
       </div>
 
       <div className="flex-grow space-y-6">
-        <div className="p-5 rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-transparent relative overflow-hidden group">
+        <div className="p-5 rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-transparent">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-[10px] font-bold text-white uppercase tracking-widest">
-              Risk Heatmap
+              Affected Assets
             </h3>
-            <div className="flex items-center gap-1">
-              <span className={`w-1.5 h-1.5 rounded-full ${simulationStatus === 'running' ? 'bg-orange-500 animate-ping' : 'bg-brand-blue animate-pulse'}`} />
-              <span className="text-[8px] font-mono text-gray-500 uppercase">
-                {simulationStatus === 'running' ? 'Analyzing' : 'Monitoring'}
-              </span>
-            </div>
+            <ShieldAlert className="w-4 h-4 text-brand-purple" />
           </div>
-          <div className="h-32 bg-black/40 rounded-xl border border-dashed border-white/10 flex items-center justify-center relative overflow-hidden p-2">
-            <div className="grid grid-cols-12 grid-rows-6 gap-1 w-full h-full">
-              {Array.from({ length: 72 }).map((_, i) => {
-                // Deterministic "risk" based on index and disruption
-                let risk = 0.1;
-                const row = Math.floor(i / 12);
-                const col = i % 12;
-
-                if (selectedDisruption === "route_block") {
-                  if (row === 2 || row === 3) risk = 0.8;
-                  if (col > 4 && col < 8) risk = 0.9;
-                } else if (selectedDisruption === "cyber_attack") {
-                  risk = (Math.sin(i * 0.5) + 1) / 2;
-                } else if (selectedDisruption === "supplier_failure") {
-                  if (col < 3) risk = 0.7;
-                } else if (selectedDisruption === "port_congestion") {
-                  if (col > 8) risk = 0.85;
-                } else if (selectedDisruption === "none") {
-                  risk = 0.05 + (Math.random() * 0.1); // Low variation
-                } else {
-                   risk = 0.3;
-                }
-
-                // Add some "pulse" if running
-                const finalRisk = simulationStatus === "running" ? Math.min(1, risk + Math.random() * 0.2) : risk;
-
-                return (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0 }}
-                    animate={{ 
-                      opacity: 1,
-                      backgroundColor: finalRisk > 0.7 ? '#EF4444' : finalRisk > 0.4 ? '#F59E0B' : finalRisk > 0.2 ? '#3B82F6' : '#10B981',
-                      scale: finalRisk > 0.7 ? [1, 1.1, 1] : 1
-                    }}
-                    transition={{ 
-                      duration: 0.5, 
-                      delay: i * 0.005,
-                      scale: { repeat: Infinity, duration: 2, ease: "easeInOut" }
-                    }}
-                    className="rounded-[2px] opacity-20"
-                    style={{ 
-                      opacity: finalRisk > 0.8 ? 0.6 : finalRisk > 0.5 ? 0.4 : 0.2 
-                    }}
-                  />
-                );
-              })}
-            </div>
-            
-            {/* Overlay indicators */}
-            {simulationStatus === "completed" && selectedDisruption !== "none" && (
-              <div className="absolute inset-x-0 bottom-2 flex justify-center">
-                <div className="px-2 py-0.5 bg-red-500/20 border border-red-500/30 rounded text-[8px] font-bold text-red-400 uppercase tracking-tighter backdrop-blur-sm">
-                  Active Hazard Zones Detected
+          {decisionResult?.affectedAssets.length ? (
+            <div className="space-y-2 max-h-36 overflow-y-auto custom-scrollbar pr-1">
+              {decisionResult.affectedAssets.map((effect, index) => (
+                <div
+                  key={`${effect.kind}-${effect.id}-${index}`}
+                  className="p-2 rounded-lg bg-white/5 border border-white/10"
+                >
+                  <p className="text-[10px] font-bold uppercase text-gray-500">
+                    {effect.kind.replace("_", " ")}
+                  </p>
+                  <p className="text-xs text-gray-300">{effect.description}</p>
                 </div>
-              </div>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">
+              {simulationStatus === "completed" ? "No assets were removed or degraded." : "Run a simulation to inspect affected assets."}
+            </p>
+          )}
         </div>
 
         <div className="p-5 rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-transparent">
@@ -217,22 +193,35 @@ export default function InsightsPanel() {
             Supplier Health
           </h3>
           <div className="space-y-3">
-            {[
-              { name: "Shenzhen Logistics Co.", health: 98 },
-              { name: "Maersk Line A/S", health: 92 },
-              { name: "Oakland Intermodal", health: 45 },
-            ].map((s) => (
-              <div key={s.name} className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">{s.name}</span>
-                <span
-                  className={`text-[10px] font-bold ${s.health > 80 ? "text-green-500" : s.health > 50 ? "text-yellow-500" : "text-red-500"}`}
-                >
-                  {s.health}%
-                </span>
-              </div>
-            ))}
+            {suppliers.map((supplier) => {
+              const offline = removedNodeIds.has(supplier.id);
+              return (
+                <div key={supplier.id} className="flex items-center justify-between gap-3">
+                  <span className={`text-xs ${offline ? "text-red-400 line-through" : "text-gray-400"}`}>
+                    {supplier.name} ({supplier.id})
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold ${offline ? "text-red-400" : supplier.reliability > 0.9 ? "text-green-500" : supplier.reliability > 0.8 ? "text-yellow-500" : "text-red-500"}`}
+                  >
+                    {offline ? "offline" : pct(supplier.reliability)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
+
+        {best && (
+          <div className="p-5 rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-transparent">
+            <h3 className="text-[10px] font-bold text-white uppercase tracking-widest mb-3">
+              Path Risk
+            </h3>
+            <p className="text-2xl font-black text-white">{pct(best.metrics.pathRisk)}</p>
+            <p className="text-xs text-gray-500 mt-1">
+              Reliability {pct(best.metrics.pathReliability)} across {best.metrics.hops} hops.
+            </p>
+          </div>
+        )}
       </div>
     </aside>
   );

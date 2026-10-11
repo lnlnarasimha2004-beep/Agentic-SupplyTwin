@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useAppContext } from "../context/AppContext";
 
 export default function Navbar() {
-  const { simulationStatus, selectedDisruption } = useAppContext();
+  const { simulationStatus } = useAppContext();
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 

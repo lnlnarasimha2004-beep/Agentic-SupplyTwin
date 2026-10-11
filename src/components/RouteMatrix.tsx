@@ -5,7 +5,7 @@ const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFr
 const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 export default function RouteMatrix() {
-  const { decisionResult, simulationStatus } = useAppContext();
+  const { decisionResult, simulationStatus, previewPathId, setPreviewPathId } = useAppContext();
   const candidates = decisionResult?.rankedCandidates ?? [];
 
   return (
@@ -41,7 +41,15 @@ export default function RouteMatrix() {
             <tbody>
               {candidates.length > 0 ? (
                 candidates.map((candidate) => (
-                  <tr key={candidate.pathId} className="border-t border-white/5">
+                  <tr
+                    key={candidate.pathId}
+                    onMouseEnter={() => setPreviewPathId(candidate.pathId)}
+                    onMouseLeave={() => setPreviewPathId(null)}
+                    onClick={() => setPreviewPathId(previewPathId === candidate.pathId ? null : candidate.pathId)}
+                    className={`border-t border-white/5 cursor-pointer transition-colors ${
+                      previewPathId === candidate.pathId ? "bg-brand-blue/10" : "hover:bg-white/[0.03]"
+                    }`}
+                  >
                     <td className="p-3">
                       <span
                         className={`px-2 py-1 rounded-md text-[10px] font-bold ${

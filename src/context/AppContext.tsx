@@ -9,7 +9,7 @@ import {
   runDecision,
 } from "../engine";
 import { toGraph } from "../lib/toGraph";
-import type { SupplyChainData } from "../types/supply";
+import type { DisruptionScenario, SupplyChainData } from "../types/supply";
 
 interface GraphData {
   nodes: Node[];
@@ -28,10 +28,13 @@ interface AppState {
   scenarioId: string;
   weights: DecisionWeights;
   decisionResult: DecisionResult | null;
+  previewPathId: string | null;
   setDestinationId: (destinationId: string) => void;
   setScenarioId: (scenarioId: string) => void;
   setWeights: (weights: DecisionWeights) => void;
+  setPreviewPathId: (pathId: string | null) => void;
   resetWeights: () => void;
+  simulateAdHocScenario: (scenario: DisruptionScenario) => void;
   runSimulation: () => void;
   resetSimulation: () => void;
   loadSupplyData: (data: SupplyChainData, source: Exclude<DataSource, null>) => void;
@@ -142,6 +145,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [scenarioId, setScenarioId] = useState("none");
   const [weights, setWeightsState] = useState<DecisionWeights>(DEFAULT_WEIGHTS);
   const [decisionResult, setDecisionResult] = useState<DecisionResult | null>(null);
+  const [previewPathId, setPreviewPathId] = useState<string | null>(null);
 
   const setWeights = (nextWeights: DecisionWeights) => {
     setWeightsState(normalizeWeights(nextWeights));
@@ -159,6 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     setSimulationStatus("running");
     setDecisionResult(null);
+    setPreviewPathId(null);
     setModifiedGraph(originalGraph);
 
     window.setTimeout(() => {
@@ -181,9 +186,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 600);
   };
 
+  const simulateAdHocScenario = (scenario: DisruptionScenario) => {
+    if (!supplyData || !destinationId) {
+      toast.error("Load data and choose a destination before simulating an outage.");
+      return;
+    }
+
+    setScenarioId(scenario.scenario_id);
+    setSimulationStatus("running");
+    setDecisionResult(null);
+    setPreviewPathId(null);
+    setModifiedGraph(originalGraph);
+
+    window.setTimeout(() => {
+      const result = runDecision({
+        data: supplyData,
+        scenario,
+        destinationId,
+        weights,
+      });
+
+      setDecisionResult(result);
+      setModifiedGraph(graphForDecision(supplyData, result));
+      setSimulationStatus("completed");
+    }, 600);
+  };
+
   const resetSimulation = () => {
     setSimulationStatus("idle");
     setDecisionResult(null);
+    setPreviewPathId(null);
     setModifiedGraph(originalGraph);
   };
 
@@ -201,6 +233,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setScenarioId("none");
     setWeightsState(DEFAULT_WEIGHTS);
     setDecisionResult(null);
+    setPreviewPathId(null);
   };
 
   const clearData = () => {
@@ -213,6 +246,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setScenarioId("none");
     setWeightsState(DEFAULT_WEIGHTS);
     setDecisionResult(null);
+    setPreviewPathId(null);
   };
 
   return (
@@ -227,10 +261,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         scenarioId,
         weights,
         decisionResult,
+        previewPathId,
         setDestinationId,
         setScenarioId,
         setWeights,
+        setPreviewPathId,
         resetWeights,
+        simulateAdHocScenario,
         runSimulation,
         resetSimulation,
         loadSupplyData,

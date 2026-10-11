@@ -1,0 +1,499 @@
+import L, { LatLngBoundsExpression, LatLngExpression } from "leaflet";
+import {
+  CircleMarker,
+  MapContainer,
+  Marker,
+  Polyline,
+  Popup,
+  TileLayer,
+  Tooltip,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
+import {
+  Boxes,
+  Building2,
+  Factory,
+  LucideIcon,
+  MapPin,
+  PackageCheck,
+  Ship,
+  Store,
+} from "lucide-react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useEffect, useMemo, useState } from "react";
+import { useAppContext } from "../context/AppContext";
+import type { DisruptionScenario, LocationNode, Route } from "../types/supply";
+
+type RouteStatus = "normal" | "chosen" | "offline" | "degraded" | "preview";
+type NodeStatus = "normal" | "offline" | "destination";
+
+const TYPE_COLORS: Record<string, string> = {
+  supplier: "#22c55e",
+  port: "#14b8a6",
+  factory: "#0ea5e9",
+  warehouse: "#a855f7",
+  retailer: "#f97316",
+};
+
+const TYPE_ICONS: Record<string, LucideIcon> = {
+  supplier: PackageCheck,
+  port: Ship,
+  factory: Factory,
+  warehouse: Boxes,
+  retailer: Store,
+};
+
+const typeOf = (type: string) => type.trim().toLowerCase();
+const hasCoords = (node: LocationNode) =>
+  Number.isFinite(node.lat) &&
+  Number.isFinite(node.lng) &&
+  node.lat >= -90 &&
+  node.lat <= 90 &&
+  node.lng >= -180 &&
+  node.lng <= 180;
+const latLng = (node: LocationNode): LatLngExpression => [node.lat, node.lng];
+const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+function FitBounds({ bounds, refreshKey }: { bounds: LatLngBoundsExpression | null; refreshKey: string }) {
+  const map = useMap();
+
+  useEffect(() => {
+    window.setTimeout(() => map.invalidateSize(), 0);
+    if (bounds) {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+    }
+  }, [bounds, map, refreshKey]);
+
+  return null;
+}
+
+function MapButtons({
+  bounds,
+  focusBounds,
+}: {
+  bounds: LatLngBoundsExpression | null;
+  focusBounds: LatLngBoundsExpression | null;
+}) {
+  const map = useMap();
+  return (
+    <div className="absolute top-4 right-4 z-[500] flex gap-2">
+      <button
+        onClick={() => {
+          map.invalidateSize();
+          if (focusBounds) map.fitBounds(focusBounds, { padding: [50, 50], maxZoom: 7 });
+        }}
+        disabled={!focusBounds}
+        className="h-9 px-3 rounded-xl bg-black/70 border border-white/10 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+      >
+        Focus
+      </button>
+      <button
+        onClick={() => {
+          map.invalidateSize();
+          if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+        }}
+        className="h-9 px-3 rounded-xl bg-black/70 border border-white/10 text-xs font-bold text-white hover:bg-white/10 transition-colors"
+      >
+        Recenter
+      </button>
+    </div>
+  );
+}
+
+function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
+  const map = useMapEvents({
+    zoomend: () => onZoom(map.getZoom()),
+  });
+
+  useEffect(() => {
+    onZoom(map.getZoom());
+  }, [map, onZoom]);
+
+  return null;
+}
+
+function MapResize({ trigger }: { trigger: boolean }) {
+  const map = useMap();
+  useEffect(() => {
+    window.setTimeout(() => map.invalidateSize(), 120);
+  }, [map, trigger]);
+  return null;
+}
+
+const markerSizeForZoom = (zoom: number) => {
+  if (zoom <= 4) return 22;
+  if (zoom <= 6) return 30;
+  return 38;
+};
+
+const makeNodeIcon = (node: LocationNode, status: NodeStatus, zoom: number) => {
+  const key = typeOf(node.type);
+  const size = markerSizeForZoom(zoom);
+  const color = status === "offline" ? "#ef4444" : TYPE_COLORS[key] ?? "#64748b";
+  const Icon = TYPE_ICONS[key] ?? MapPin;
+  return L.divIcon({
+    className: "",
+    html: renderToStaticMarkup(
+      <div
+        className={`supply-map-node ${status === "destination" ? "destination" : ""} ${status === "offline" ? "offline" : ""}`}
+        style={{ background: color, width: size, height: size }}
+      >
+        <Icon size={Math.max(11, Math.round(size * 0.48))} />
+      </div>,
+    ),
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+};
+
+const pulseIcon = L.divIcon({
+  className: "",
+  html: '<div class="supply-pulse-ring"></div>',
+  iconSize: [22, 22],
+  iconAnchor: [11, 11],
+});
+
+const curvePoints = (
+  from: LocationNode,
+  to: LocationNode,
+  bend = 0.15,
+): LatLngExpression[] => {
+  const points: LatLngExpression[] = [];
+  const lat1 = from.lat;
+  const lng1 = from.lng;
+  const lat2 = to.lat;
+  const lng2 = to.lng;
+  const dx = lng2 - lng1;
+  const dy = lat2 - lat1;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  const offsetLat = distance ? (-dx / distance) * bend * distance : 0;
+  const offsetLng = distance ? (dy / distance) * bend * distance : 0;
+
+  for (let step = 0; step <= 24; step += 1) {
+    const t = step / 24;
+    const curve = Math.sin(Math.PI * t);
+    points.push([
+      lat1 + (lat2 - lat1) * t + offsetLat * curve,
+      lng1 + (lng2 - lng1) * t + offsetLng * curve,
+    ]);
+  }
+
+  return points;
+};
+
+const routePoints = (
+  route: Route,
+  from: LocationNode,
+  to: LocationNode,
+): LatLngExpression[] =>
+  route.mode === "sea" || route.mode === "air"
+    ? curvePoints(from, to, 0.15)
+    : [latLng(from), latLng(to)];
+
+const midpoint = (points: LatLngExpression[]) => {
+  const point = points[Math.floor(points.length / 2)] as [number, number];
+  return point;
+};
+
+const routeStyle = (route: Route, status: RouteStatus) => {
+  const base = {
+    color: "#64748b",
+    weight: 2,
+    opacity: 0.45,
+    dashArray: route.mode === "rail" ? "8 7" : route.mode === "air" ? "1 9" : undefined,
+    className: "",
+  };
+  if (status === "chosen") {
+    return { ...base, color: "#3b82f6", weight: 5, opacity: 0.95, dashArray: "10 8", className: "supply-route-flow" };
+  }
+  if (status === "preview") {
+    return { ...base, color: "#93c5fd", weight: 4, opacity: 0.9, dashArray: "4 8" };
+  }
+  if (status === "offline") {
+    return { ...base, color: "#ef4444", weight: 3, opacity: 0.35, dashArray: "7 7" };
+  }
+  if (status === "degraded") {
+    return { ...base, color: "#f59e0b", weight: 3, opacity: 0.85 };
+  }
+  if (route.mode === "sea") {
+    return { ...base, color: "#38bdf8", opacity: 0.4 };
+  }
+  if (route.mode === "road") {
+    return { ...base, color: "#94a3b8", opacity: 0.45 };
+  }
+  return base;
+};
+
+export default function MapView({ fullscreen }: { fullscreen: boolean }) {
+  const {
+    supplyData,
+    decisionResult,
+    destinationId,
+    previewPathId,
+    simulateAdHocScenario,
+  } = useAppContext();
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [fallbackNoticeVisible, setFallbackNoticeVisible] = useState(true);
+  const [tilesAvailable, setTilesAvailable] = useState(true);
+  const [zoom, setZoom] = useState(4);
+  const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY?.trim();
+  const useCartoTiles = Boolean(cartoApiKey);
+
+  const nodes = useMemo(() => supplyData?.locations ?? [], [supplyData]);
+  const drawableNodes = useMemo(() => nodes.filter(hasCoords), [nodes]);
+  const skippedCount = nodes.length - drawableNodes.length;
+  const nodeById = useMemo(
+    () => new Map(drawableNodes.map((node) => [node.id, node])),
+    [drawableNodes],
+  );
+  const bounds = useMemo<LatLngBoundsExpression | null>(() => {
+    if (drawableNodes.length < 2) return null;
+    return drawableNodes.map((node) => latLng(node)) as LatLngBoundsExpression;
+  }, [drawableNodes]);
+  const destinationCountry = useMemo(
+    () => nodes.find((node) => node.id === destinationId)?.country,
+    [nodes, destinationId],
+  );
+  const focusBounds = useMemo<LatLngBoundsExpression | null>(() => {
+    if (!destinationCountry) return null;
+    const countryNodes = drawableNodes.filter((node) => node.country === destinationCountry);
+    if (countryNodes.length < 2) return null;
+    return countryNodes.map((node) => latLng(node)) as LatLngBoundsExpression;
+  }, [destinationCountry, drawableNodes]);
+  const removedNodeIds = useMemo(
+    () =>
+      new Set(
+        decisionResult?.affectedAssets
+          .filter((effect) => effect.kind === "removed_node")
+          .map((effect) => effect.id) ?? [],
+      ),
+    [decisionResult],
+  );
+  const removedRouteIds = useMemo(
+    () =>
+      new Set(
+        decisionResult?.affectedAssets
+          .filter((effect) => effect.kind === "removed_route")
+          .map((effect) => effect.id) ?? [],
+      ),
+    [decisionResult],
+  );
+  const degradedRouteIds = useMemo(
+    () =>
+      new Set(
+        decisionResult?.affectedAssets
+          .filter((effect) => effect.kind === "degraded_route")
+          .map((effect) => effect.id) ?? [],
+      ),
+    [decisionResult],
+  );
+  const chosenRouteIds = useMemo(
+    () => new Set(decisionResult?.disrupted?.routes.map((route) => route.route_id) ?? []),
+    [decisionResult],
+  );
+  const previewRouteIds = useMemo(() => {
+    const candidate = decisionResult?.rankedCandidates.find(
+      (entry) => entry.pathId === previewPathId,
+    );
+    return new Set(candidate?.routes.map((route) => route.route_id) ?? []);
+  }, [decisionResult, previewPathId]);
+  const routeLayers = useMemo(
+    () =>
+      (supplyData?.routes ?? [])
+        .map((route) => {
+          const from = nodeById.get(route.from_id);
+          const to = nodeById.get(route.to_id);
+          if (!from || !to) return null;
+          const status: RouteStatus = previewRouteIds.has(route.route_id)
+            ? "preview"
+            : chosenRouteIds.has(route.route_id)
+              ? "chosen"
+              : removedRouteIds.has(route.route_id)
+                ? "offline"
+                : degradedRouteIds.has(route.route_id)
+                  ? "degraded"
+                  : "normal";
+          const points = routePoints(route, from, to);
+          return { route, from, to, status, points };
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
+    [supplyData, nodeById, previewRouteIds, chosenRouteIds, removedRouteIds, degradedRouteIds],
+  );
+
+  if (drawableNodes.length < 2) {
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-10 bg-neutral-950">
+        <Building2 className="w-10 h-10 text-brand-blue/50 mb-4" />
+        <h3 className="text-lg font-bold text-white mb-2">Map unavailable</h3>
+        <p className="text-sm text-gray-500 max-w-md">
+          Fewer than two nodes have valid latitude and longitude. Switch to Graph view to inspect this dataset.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="absolute inset-0 bg-neutral-950">
+      {/* The map makes external tile requests with map coordinates only; uploaded data is never sent. */}
+      <MapContainer
+        className={`w-full h-full z-0 ${useCartoTiles ? "" : "supply-map-fallback-tiles"}`}
+        center={latLng(drawableNodes[0])}
+        zoom={4}
+        zoomControl={true}
+        scrollWheelZoom={true}
+      >
+        {tilesAvailable && (
+          <TileLayer
+            attribution={
+              useCartoTiles
+                ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }
+            url={
+              useCartoTiles
+                ? `https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoApiKey!)}`
+                : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            }
+            eventHandlers={{ tileerror: () => setTilesAvailable(false) }}
+          />
+        )}
+        <FitBounds bounds={bounds} refreshKey={`${supplyData?.locations.length ?? 0}-${destinationId}`} />
+        <MapResize trigger={fullscreen} />
+        <ZoomWatcher onZoom={setZoom} />
+        <MapButtons bounds={bounds} focusBounds={focusBounds} />
+
+        {routeLayers.map(({ route, status, points }) => (
+          <Polyline key={route.route_id} positions={points} pathOptions={routeStyle(route, status)}>
+            <Popup>
+              <div className="space-y-1 text-xs">
+                <p className="font-bold text-white">{route.from_id} &gt; {route.to_id}</p>
+                <p>Status: {status}</p>
+                <p>Mode: {route.mode}</p>
+                <p>Distance: {route.distance_km} km</p>
+                <p>Cost: {money(route.cost_usd_per_batch)}</p>
+                <p>Days: {route.transit_days}</p>
+                <p>Risk: {pct(route.risk_score)}</p>
+              </div>
+            </Popup>
+          </Polyline>
+        ))}
+
+        {routeLayers
+          .filter(({ status }) => status === "offline" || status === "degraded")
+          .map(({ route, points }) => (
+            <Marker key={`pulse-${route.route_id}`} position={midpoint(points)} icon={pulseIcon} />
+          ))}
+
+        {drawableNodes.map((node) => {
+          const status: NodeStatus = removedNodeIds.has(node.id)
+            ? "offline"
+            : node.id === destinationId
+              ? "destination"
+              : "normal";
+          return (
+            <Marker key={node.id} position={latLng(node)} icon={makeNodeIcon(node, status, zoom)}>
+              <Tooltip direction="top" offset={[0, -12]} opacity={0.95}>
+                {node.name}
+              </Tooltip>
+              <Popup>
+                <div className="space-y-1 text-xs">
+                  <p className="font-bold text-white">{node.name} ({node.id})</p>
+                  <p>Status: {status}</p>
+                  <p>Type: {node.type}</p>
+                  <p>City: {node.city || "Unknown"}</p>
+                  <p>Capacity: {node.capacity_per_week}</p>
+                  <p>Reliability: {pct(node.reliability)}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      simulateAdHocScenario({
+                        scenario_id: `ADHOC_${node.id}`,
+                        name: `Outage at ${node.id}`,
+                        category: "ad_hoc",
+                        target_kind: "node",
+                        target: node.id,
+                        effect: "offline",
+                        cost_multiplier: 1,
+                        added_days: 0,
+                        description: `Ad-hoc outage at ${node.name}`,
+                      } satisfies DisruptionScenario)
+                    }
+                    className="mt-2 w-full rounded-lg bg-red-500/20 border border-red-500/30 px-2 py-1 text-[11px] font-bold text-red-200 hover:bg-red-500/30"
+                  >
+                    Simulate outage here
+                  </button>
+                </div>
+              </Popup>
+            </Marker>
+          );
+        })}
+
+        {drawableNodes
+          .filter((node) => removedNodeIds.has(node.id))
+          .map((node) => (
+            <Marker key={`offline-pulse-${node.id}`} position={latLng(node)} icon={pulseIcon} />
+          ))}
+
+        {drawableNodes
+          .filter((node) => node.id === destinationId)
+          .map((node) => (
+            <CircleMarker
+              key={`destination-${node.id}`}
+              center={latLng(node)}
+              radius={18}
+              pathOptions={{ color: "#f97316", weight: 2, fillOpacity: 0, opacity: 0.8 }}
+            />
+          ))}
+      </MapContainer>
+
+      {!useCartoTiles && fallbackNoticeVisible && (
+        <div className="absolute top-16 right-4 z-[500] max-w-xs rounded-xl bg-black/75 border border-white/10 px-3 py-2 text-[11px] text-gray-200 shadow-2xl">
+          <div className="flex items-start gap-3">
+            <p>Using fallback map tiles. Add VITE_CARTO_API_KEY for the dark basemap.</p>
+            <button
+              onClick={() => setFallbackNoticeVisible(false)}
+              className="text-gray-400 hover:text-white font-bold"
+              aria-label="Dismiss fallback tile notice"
+            >
+              x
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="absolute left-4 bottom-4 z-[500] space-y-2">
+        {skippedCount > 0 && (
+          <div className="rounded-xl bg-black/70 border border-white/10 px-3 py-2 text-[11px] text-yellow-200">
+            {skippedCount} nodes skipped without coordinates.
+          </div>
+        )}
+        <div className="rounded-xl bg-black/70 border border-white/10 overflow-hidden">
+          <button
+            onClick={() => setLegendOpen((open) => !open)}
+            className="w-full px-3 py-2 text-left text-[10px] font-bold uppercase tracking-widest text-white hover:bg-white/10"
+          >
+            Legend
+          </button>
+          {legendOpen && (
+            <div className="px-3 pb-3 space-y-2 text-[11px] text-gray-300">
+              {Object.entries(TYPE_COLORS).map(([type, color]) => (
+                <div key={type} className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full" style={{ background: color }} />
+                  <span className="capitalize">{type}</span>
+                </div>
+              ))}
+              <div className="pt-2 border-t border-white/10 space-y-1">
+                <p><span className="text-brand-blue">Blue thick</span> chosen route</p>
+                <p><span className="text-yellow-400">Amber</span> degraded route</p>
+                <p><span className="text-red-400">Red dashed</span> offline route</p>
+                <p>Rail dashed, air dotted, sea curved</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

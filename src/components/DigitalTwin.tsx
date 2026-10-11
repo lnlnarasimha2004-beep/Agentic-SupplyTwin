@@ -1,8 +1,9 @@
-import { Network, Search, Maximize2, Minimize2, Loader2 } from "lucide-react";
+import { Network, Search, Maximize2, Minimize2, Loader2, Map as MapIcon, GitBranch } from "lucide-react";
 import { motion } from "motion/react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useAppContext } from "../context/AppContext";
 import { ReactFlow, Background, Controls, Node, Edge } from "reactflow";
+import MapView from "./MapView";
 import "reactflow/dist/style.css";
 
 export const initialNodes: Node[] = [
@@ -118,9 +119,10 @@ export const initialEdges: Edge[] = [
 ];
 
 export default function DigitalTwin() {
-  const { simulationStatus, modifiedGraph } = useAppContext();
+  const { simulationStatus, modifiedGraph, supplyData } = useAppContext();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [view, setView] = useState<"map" | "graph">("map");
 
   const baseNodes = modifiedGraph?.nodes.length
     ? modifiedGraph.nodes
@@ -128,6 +130,21 @@ export default function DigitalTwin() {
   const edges = modifiedGraph?.edges.length
     ? modifiedGraph.edges
     : initialEdges;
+  const coordinateCount =
+    supplyData?.locations.filter(
+      (node) =>
+        Number.isFinite(node.lat) &&
+        Number.isFinite(node.lng) &&
+        node.lat >= -90 &&
+        node.lat <= 90 &&
+        node.lng >= -180 &&
+        node.lng <= 180,
+    ).length ?? 0;
+  const canShowMap = coordinateCount >= 2;
+
+  useEffect(() => {
+    if (!canShowMap) setView("graph");
+  }, [canShowMap]);
 
   const displayNodes = useMemo(() => {
     if (!searchQuery.trim()) return baseNodes;
@@ -163,6 +180,27 @@ export default function DigitalTwin() {
           </h2>
         </div>
         <div className="flex items-center gap-2">
+          <div className="h-8 rounded-lg bg-white/5 border border-white/10 p-1 flex items-center gap-1">
+            <button
+              onClick={() => canShowMap && setView("map")}
+              disabled={!canShowMap}
+              className={`h-6 px-2 rounded-md text-[10px] font-bold flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                view === "map" ? "bg-brand-blue text-white" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <MapIcon className="w-3 h-3" />
+              Map
+            </button>
+            <button
+              onClick={() => setView("graph")}
+              className={`h-6 px-2 rounded-md text-[10px] font-bold flex items-center gap-1 transition-colors ${
+                view === "graph" ? "bg-brand-blue text-white" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              <GitBranch className="w-3 h-3" />
+              Graph
+            </button>
+          </div>
           <div className="h-8 px-3 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2 hover:bg-white/10 transition-colors group focus-within:ring-1 focus-within:ring-brand-blue/50 focus-within:bg-white/10">
             <Search className="w-4 h-4 text-gray-400 group-focus-within:text-brand-blue" />
             <input
@@ -273,6 +311,8 @@ export default function DigitalTwin() {
               </span>
             </div>
           </div>
+        ) : view === "map" && canShowMap ? (
+          <MapView fullscreen={isFullscreen} />
         ) : (
           <div className="absolute inset-0">
             <ReactFlow

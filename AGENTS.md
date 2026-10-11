@@ -29,7 +29,7 @@ Component Kit (`src/components/ui/`):
 
 Architecture:
 - src/types/supply.ts: LocationNode, Route, DisruptionScenario, SupplyChainData
-- src/lib/: parseCsv, validate, toGraph, auditLog, decisionWorkflow, actionPlan
+- src/lib/: parseCsv, validate, toGraph, auditLog, decisionWorkflow, actionPlan, dashboardMetrics
 - src/engine/: pure TS decision engine. applyDisruption, enumeratePaths, agents/ (Logistics, Procurement, Finance, Risk), coordinator, runDecision, runNetworkImpact. Deterministic, no Math.random.
 - src/context/: AppContext.tsx (supply data, simulation status, decision result, audit log), AuthContext.tsx (`useAuth()` prototype login)
 - src/components/: reusable domain & UI components
@@ -48,4 +48,4 @@ Rules:
 - Before finishing any task run: `npm run lint`, `npm run build`, `npm run check:data`, `npm run check:engine`, `npm run check:workflow`.
 - Map tiles need VITE_CARTO_API_KEY in .env.local (never commit it).
 
-Roadmap: Phase 0-3 done (types/parser, upload onboarding, decision engine, map). Phase 4 done (mobile layout & tablet drawer). Phase 5 done (disruption workflow + roles + audit log + action plan). UI-A done (multi-page application shell, routing, component kit, Data Hub). Next: Phase 6 secure backend + opt-in anonymised AI explanations, Phase 7 deploy.
+Roadmap: Phase 0-3 done (types/parser, upload onboarding, decision engine, map). Phase 4 done (mobile layout & tablet drawer). Phase 5 done (disruption workflow + roles + audit log + action plan). UI-A done (multi-page application shell, routing, component kit, Data Hub). UI-B done (real Command Center with 5 KPI tiles, compact preview, active alerts, quick runs; dedicated Network Map with full-bleed viewport, layers/filters, inspection Drawer, result strip). Next: Phase 6 secure backend + opt-in anonymised AI explanations, Phase 7 deploy.

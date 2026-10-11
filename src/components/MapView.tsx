@@ -56,16 +56,34 @@ const latLng = (node: LocationNode): LatLngExpression => [node.lat, node.lng];
 const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
-function FitBounds({ bounds, refreshKey }: { bounds: LatLngBoundsExpression | null; refreshKey: string }) {
+function FitBounds({
+  bounds,
+  refreshKey,
+  disabled,
+}: {
+  bounds: LatLngBoundsExpression | null;
+  refreshKey: string;
+  disabled?: boolean;
+}) {
   const map = useMap();
 
   useEffect(() => {
     window.setTimeout(() => map.invalidateSize(), 0);
-    if (bounds) {
+    if (bounds && !disabled) {
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
     }
-  }, [bounds, map, refreshKey]);
+  }, [bounds, map, refreshKey, disabled]);
 
+  return null;
+}
+
+function FlyToCoords({ coords }: { coords: [number, number] | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (coords) {
+      map.flyTo(coords, 6, { duration: 1.2 });
+    }
+  }, [coords, map]);
   return null;
 }
 
@@ -80,6 +98,7 @@ function MapButtons({
   return (
     <div className="absolute top-3 sm:top-4 right-3 sm:right-4 z-[500] flex gap-2">
       <button
+        type="button"
         onClick={() => {
           map.invalidateSize();
           if (focusBounds) map.fitBounds(focusBounds, { padding: [50, 50], maxZoom: 7 });
@@ -90,6 +109,7 @@ function MapButtons({
         Focus
       </button>
       <button
+        type="button"
         onClick={() => {
           map.invalidateSize();
           if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
@@ -114,16 +134,40 @@ function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
   return null;
 }
 
-function MapResize({ trigger, activeTab }: { trigger: boolean; activeTab?: string }) {
+function MapClickHandler({ onDeselect }: { onDeselect?: () => void }) {
+  useMapEvents({
+    click: () => {
+      onDeselect?.();
+    },
+  });
+  return null;
+}
+
+function MapResize({ trigger, activeTab }: { trigger?: boolean; activeTab?: string }) {
   const map = useMap();
   useEffect(() => {
+    const handleResize = () => {
+      map.invalidateSize();
+    };
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    const container = map.getContainer();
+    if (container) {
+      observer.observe(container);
+    }
+    window.addEventListener("resize", handleResize);
+
     const t1 = window.setTimeout(() => map.invalidateSize(), 50);
     const t2 = window.setTimeout(() => map.invalidateSize(), 200);
     const t3 = window.setTimeout(() => map.invalidateSize(), 400);
+
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      observer.disconnect();
+      window.removeEventListener("resize", handleResize);
     };
   }, [map, trigger, activeTab]);
   return null;
@@ -135,7 +179,12 @@ const markerSizeForZoom = (zoom: number) => {
   return 38;
 };
 
-const makeNodeIcon = (node: LocationNode, status: NodeStatus, zoom: number) => {
+const makeNodeIcon = (
+  node: LocationNode,
+  status: NodeStatus,
+  zoom: number,
+  isSelected: boolean,
+) => {
   const key = typeOf(node.type);
   const size = markerSizeForZoom(zoom);
   const color = status === "offline" ? "#ef4444" : TYPE_COLORS[key] ?? "#64748b";
@@ -144,7 +193,7 @@ const makeNodeIcon = (node: LocationNode, status: NodeStatus, zoom: number) => {
     className: "",
     html: renderToStaticMarkup(
       <div
-        className={`supply-map-node ${status === "destination" ? "destination" : ""} ${status === "offline" ? "offline" : ""}`}
+        className={`supply-map-node ${status === "destination" ? "destination" : ""} ${status === "offline" ? "offline" : ""} ${isSelected ? "ring-4 ring-white" : ""}`}
         style={{ background: color, width: size, height: size }}
       >
         <Icon size={Math.max(11, Math.round(size * 0.48))} />
@@ -204,7 +253,7 @@ const midpoint = (points: LatLngExpression[]) => {
   return point;
 };
 
-const routeStyle = (route: Route, status: RouteStatus) => {
+const routeStyle = (route: Route, status: RouteStatus, isSelected: boolean) => {
   const base = {
     color: "#64748b",
     weight: 2,
@@ -212,8 +261,18 @@ const routeStyle = (route: Route, status: RouteStatus) => {
     dashArray: route.mode === "rail" ? "8 7" : route.mode === "air" ? "1 9" : undefined,
     className: "",
   };
+  if (isSelected) {
+    return { ...base, color: "#ffffff", weight: 6, opacity: 1 };
+  }
   if (status === "chosen") {
-    return { ...base, color: "#3b82f6", weight: 5, opacity: 0.95, dashArray: "10 8", className: "supply-route-flow" };
+    return {
+      ...base,
+      color: "#3b82f6",
+      weight: 5,
+      opacity: 0.95,
+      dashArray: "10 8",
+      className: "supply-route-flow",
+    };
   }
   if (status === "preview") {
     return { ...base, color: "#93c5fd", weight: 4, opacity: 0.9, dashArray: "4 8" };
@@ -233,7 +292,43 @@ const routeStyle = (route: Route, status: RouteStatus) => {
   return base;
 };
 
-export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean; activeTab?: string }) {
+export interface MapLayerFilters {
+  nodeTypes?: Record<string, boolean>;
+  routeModes?: Record<string, boolean>;
+  onlyChosenPath?: boolean;
+  onlyAffectedAssets?: boolean;
+  showNodeLabels?: boolean;
+}
+
+export interface MapViewProps {
+  fullscreen?: boolean;
+  activeTab?: string;
+  compact?: boolean;
+  readOnly?: boolean;
+  onSelectNode?: (node: LocationNode) => void;
+  onSelectRoute?: (route: Route) => void;
+  onDeselect?: () => void;
+  selectedNodeId?: string;
+  selectedRouteId?: string;
+  layerFilters?: MapLayerFilters;
+  flyToCoords?: [number, number] | null;
+  className?: string;
+}
+
+export default function MapView({
+  fullscreen = false,
+  activeTab,
+  compact = false,
+  readOnly = false,
+  onSelectNode,
+  onSelectRoute,
+  onDeselect,
+  selectedNodeId,
+  selectedRouteId,
+  layerFilters,
+  flyToCoords,
+  className = "",
+}: MapViewProps) {
   const {
     supplyData,
     decisionResult,
@@ -249,6 +344,8 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
   const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY?.trim();
   const useCartoTiles = Boolean(cartoApiKey);
 
+  const isInteractive = !compact && !readOnly;
+
   const retailerImpactMap = useMemo(() => {
     if (!networkImpact) return new Map<string, string>();
     return new Map(networkImpact.retailers.map((r) => [r.retailerId, r.status]));
@@ -257,24 +354,29 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
   const nodes = useMemo(() => supplyData?.locations ?? [], [supplyData]);
   const drawableNodes = useMemo(() => nodes.filter(hasCoords), [nodes]);
   const skippedCount = nodes.length - drawableNodes.length;
+
   const nodeById = useMemo(
     () => new Map(drawableNodes.map((node) => [node.id, node])),
     [drawableNodes],
   );
+
   const bounds = useMemo<LatLngBoundsExpression | null>(() => {
     if (drawableNodes.length < 2) return null;
     return drawableNodes.map((node) => latLng(node)) as LatLngBoundsExpression;
   }, [drawableNodes]);
+
   const destinationCountry = useMemo(
     () => nodes.find((node) => node.id === destinationId)?.country,
     [nodes, destinationId],
   );
+
   const focusBounds = useMemo<LatLngBoundsExpression | null>(() => {
     if (!destinationCountry) return null;
     const countryNodes = drawableNodes.filter((node) => node.country === destinationCountry);
     if (countryNodes.length < 2) return null;
     return countryNodes.map((node) => latLng(node)) as LatLngBoundsExpression;
   }, [destinationCountry, drawableNodes]);
+
   const removedNodeIds = useMemo(
     () =>
       new Set(
@@ -284,6 +386,7 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
       ),
     [decisionResult],
   );
+
   const removedRouteIds = useMemo(
     () =>
       new Set(
@@ -293,6 +396,7 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
       ),
     [decisionResult],
   );
+
   const degradedRouteIds = useMemo(
     () =>
       new Set(
@@ -302,16 +406,38 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
       ),
     [decisionResult],
   );
-  const chosenRouteIds = useMemo(
-    () => new Set(decisionResult?.disrupted?.routes.map((route) => route.route_id) ?? []),
-    [decisionResult],
-  );
+
+  const chosenRouteIds = useMemo(() => {
+    const best = decisionResult?.disrupted;
+    if (!best) return new Set<string>();
+    return new Set(best.routes.map((route) => route.route_id));
+  }, [decisionResult]);
+
   const previewRouteIds = useMemo(() => {
-    const candidate = decisionResult?.rankedCandidates.find(
-      (entry) => entry.pathId === previewPathId,
-    );
-    return new Set(candidate?.routes.map((route) => route.route_id) ?? []);
-  }, [decisionResult, previewPathId]);
+    if (!previewPathId || !decisionResult) return new Set<string>();
+    const preview = decisionResult.rankedCandidates.find((c) => c.pathId === previewPathId);
+    if (!preview) return new Set<string>();
+    return new Set(preview.routes.map((route) => route.route_id));
+  }, [previewPathId, decisionResult]);
+
+  // Filter routes and nodes according to layerFilters
+  const filteredNodes = useMemo(() => {
+    if (!layerFilters) return drawableNodes;
+    return drawableNodes.filter((node) => {
+      const typeKey = typeOf(node.type);
+      if (layerFilters.nodeTypes && layerFilters.nodeTypes[typeKey] === false) {
+        return false;
+      }
+      if (layerFilters.onlyAffectedAssets) {
+        const isOffline = removedNodeIds.has(node.id);
+        const retStatus = retailerImpactMap.get(node.id);
+        const isAffectedRetailer = retStatus && retStatus !== "unaffected";
+        if (!isOffline && !isAffectedRetailer) return false;
+      }
+      return true;
+    });
+  }, [drawableNodes, layerFilters, removedNodeIds, retailerImpactMap]);
+
   const routeLayers = useMemo(
     () =>
       (supplyData?.routes ?? [])
@@ -319,6 +445,12 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
           const from = nodeById.get(route.from_id);
           const to = nodeById.get(route.to_id);
           if (!from || !to) return null;
+
+          const modeKey = route.mode.toLowerCase();
+          if (layerFilters?.routeModes && layerFilters.routeModes[modeKey] === false) {
+            return null;
+          }
+
           const status: RouteStatus = previewRouteIds.has(route.route_id)
             ? "preview"
             : chosenRouteIds.has(route.route_id)
@@ -328,34 +460,63 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
                 : degradedRouteIds.has(route.route_id)
                   ? "degraded"
                   : "normal";
+
+          if (layerFilters?.onlyChosenPath && status !== "chosen" && status !== "preview") {
+            return null;
+          }
+          if (
+            layerFilters?.onlyAffectedAssets &&
+            status !== "offline" &&
+            status !== "degraded"
+          ) {
+            return null;
+          }
+
           const points = routePoints(route, from, to);
           return { route, from, to, status, points };
         })
         .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
-    [supplyData, nodeById, previewRouteIds, chosenRouteIds, removedRouteIds, degradedRouteIds],
+    [
+      supplyData,
+      nodeById,
+      previewRouteIds,
+      chosenRouteIds,
+      removedRouteIds,
+      degradedRouteIds,
+      layerFilters,
+    ],
   );
 
   if (drawableNodes.length < 2) {
     return (
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-10 bg-neutral-950">
+      <div className="w-full h-full flex flex-col items-center justify-center text-center p-10 bg-neutral-950">
         <Building2 className="w-10 h-10 text-brand-blue/50 mb-4" />
         <h3 className="text-lg font-bold text-white mb-2">Map unavailable</h3>
         <p className="text-sm text-gray-500 max-w-md">
-          Fewer than two nodes have valid latitude and longitude. Switch to Graph view to inspect this dataset.
+          Fewer than two nodes have valid latitude and longitude. Switch to Graph view to
+          inspect this dataset.
         </p>
       </div>
     );
   }
 
+  const containerHeightClass = compact
+    ? "h-[280px] sm:h-[420px]"
+    : "h-full min-h-[360px]";
+
   return (
-    <div className="absolute inset-0 bg-neutral-950">
-      {/* The map makes external tile requests with map coordinates only; uploaded data is never sent. */}
+    <div className={`relative w-full ${containerHeightClass} bg-neutral-950 ${className}`}>
       <MapContainer
         className={`w-full h-full z-0 ${useCartoTiles ? "" : "supply-map-fallback-tiles"}`}
         center={latLng(drawableNodes[0])}
         zoom={4}
-        zoomControl={true}
-        scrollWheelZoom={true}
+        zoomControl={isInteractive}
+        dragging={isInteractive}
+        scrollWheelZoom={isInteractive}
+        doubleClickZoom={isInteractive}
+        touchZoom={isInteractive}
+        boxZoom={isInteractive}
+        keyboard={isInteractive}
       >
         {tilesAvailable && (
           <TileLayer
@@ -372,84 +533,143 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
             eventHandlers={{ tileerror: () => setTilesAvailable(false) }}
           />
         )}
-        <FitBounds bounds={bounds} refreshKey={`${supplyData?.locations.length ?? 0}-${destinationId}`} />
+        <FitBounds
+          bounds={bounds}
+          refreshKey={`${supplyData?.locations.length ?? 0}-${destinationId}`}
+          disabled={Boolean(flyToCoords)}
+        />
+        <FlyToCoords coords={flyToCoords ?? null} />
         <MapResize trigger={fullscreen} activeTab={activeTab} />
-        <ZoomWatcher onZoom={setZoom} />
-        <MapButtons bounds={bounds} focusBounds={focusBounds} />
+        {isInteractive && <ZoomWatcher onZoom={setZoom} />}
+        {isInteractive && !onSelectNode && (
+          <MapButtons bounds={bounds} focusBounds={focusBounds} />
+        )}
+        {onDeselect && <MapClickHandler onDeselect={onDeselect} />}
 
-        {routeLayers.map(({ route, status, points }) => (
-          <Polyline key={route.route_id} positions={points} pathOptions={routeStyle(route, status)}>
-            <Popup>
-              <div className="space-y-1 text-xs">
-                <p className="font-bold text-white">{route.from_id} &gt; {route.to_id}</p>
-                <p>Status: {status}</p>
-                <p>Mode: {route.mode}</p>
-                <p>Distance: {route.distance_km} km</p>
-                <p>Cost: {money(route.cost_usd_per_batch)}</p>
-                <p>Days: {route.transit_days}</p>
-                <p>Risk: {pct(route.risk_score)}</p>
-              </div>
-            </Popup>
-          </Polyline>
-        ))}
+        {/* Polylines */}
+        {routeLayers.map(({ route, status, points }) => {
+          const isSelected = route.route_id === selectedRouteId;
+          return (
+            <Polyline
+              key={route.route_id}
+              positions={points}
+              pathOptions={routeStyle(route, status, isSelected)}
+              eventHandlers={{
+                click: (e) => {
+                  if (onSelectRoute) {
+                    L.DomEvent.stopPropagation(e);
+                    onSelectRoute(route);
+                  }
+                },
+              }}
+            >
+              {isInteractive && !onSelectRoute && (
+                <Popup>
+                  <div className="space-y-1 text-xs">
+                    <p className="font-bold text-white">
+                      {route.from_id} &gt; {route.to_id}
+                    </p>
+                    <p>Status: {status}</p>
+                    <p>Mode: {route.mode}</p>
+                    <p>Distance: {route.distance_km} km</p>
+                    <p>Cost: {money(route.cost_usd_per_batch)}</p>
+                    <p>Days: {route.transit_days}</p>
+                    <p>Risk: {pct(route.risk_score)}</p>
+                  </div>
+                </Popup>
+              )}
+            </Polyline>
+          );
+        })}
 
+        {/* Route offline/degraded pulses */}
         {routeLayers
           .filter(({ status }) => status === "offline" || status === "degraded")
           .map(({ route, points }) => (
-            <Marker key={`pulse-${route.route_id}`} position={midpoint(points)} icon={pulseIcon} />
+            <Marker
+              key={`pulse-${route.route_id}`}
+              position={midpoint(points)}
+              icon={pulseIcon}
+            />
           ))}
 
-        {drawableNodes.map((node) => {
+        {/* Location Markers */}
+        {filteredNodes.map((node) => {
           const status: NodeStatus = removedNodeIds.has(node.id)
             ? "offline"
             : node.id === destinationId
               ? "destination"
               : "normal";
+          const isSelected = node.id === selectedNodeId;
+
           return (
-            <Marker key={node.id} position={latLng(node)} icon={makeNodeIcon(node, status, zoom)}>
-              <Tooltip direction="top" offset={[0, -12]} opacity={0.95}>
-                {node.name}
-              </Tooltip>
-              <Popup>
-                <div className="space-y-1 text-xs">
-                  <p className="font-bold text-white">{node.name} ({node.id})</p>
-                  <p>Status: {status}</p>
-                  <p>Type: {node.type}</p>
-                  <p>City: {node.city || "Unknown"}</p>
-                  <p>Capacity: {node.capacity_per_week}</p>
-                  <p>Reliability: {pct(node.reliability)}</p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      simulateAdHocScenario({
-                        scenario_id: `ADHOC_${node.id}`,
-                        name: `Outage at ${node.id}`,
-                        category: "ad_hoc",
-                        target_kind: "node",
-                        target: node.id,
-                        effect: "offline",
-                        cost_multiplier: 1,
-                        added_days: 0,
-                        description: `Ad-hoc outage at ${node.name}`,
-                      } satisfies DisruptionScenario)
-                    }
-                    className="mt-2 w-full min-h-[44px] rounded-xl bg-red-500/20 border border-red-500/30 px-3 py-2 text-xs font-bold text-red-200 hover:bg-red-500/30 cursor-pointer flex items-center justify-center"
-                  >
-                    Simulate outage here
-                  </button>
-                </div>
-              </Popup>
+            <Marker
+              key={node.id}
+              position={latLng(node)}
+              icon={makeNodeIcon(node, status, zoom, isSelected)}
+              eventHandlers={{
+                click: (e) => {
+                  if (onSelectNode) {
+                    L.DomEvent.stopPropagation(e);
+                    onSelectNode(node);
+                  }
+                },
+              }}
+            >
+              {isInteractive && (
+                <Tooltip
+                  direction="top"
+                  offset={[0, -12]}
+                  opacity={0.95}
+                  permanent={Boolean(layerFilters?.showNodeLabels)}
+                >
+                  {node.name}
+                </Tooltip>
+              )}
+              {isInteractive && !onSelectNode && (
+                <Popup>
+                  <div className="space-y-1 text-xs">
+                    <p className="font-bold text-white">
+                      {node.name} ({node.id})
+                    </p>
+                    <p>Status: {status}</p>
+                    <p>Type: {node.type}</p>
+                    <p>City: {node.city || "Unknown"}</p>
+                    <p>Capacity: {node.capacity_per_week}</p>
+                    <p>Reliability: {pct(node.reliability)}</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        simulateAdHocScenario({
+                          scenario_id: `ADHOC_${node.id}`,
+                          name: `Outage at ${node.id}`,
+                          category: "ad_hoc",
+                          target_kind: "node",
+                          target: node.id,
+                          effect: "offline",
+                          cost_multiplier: 1,
+                          added_days: 0,
+                          description: `Ad-hoc outage at ${node.name}`,
+                        } satisfies DisruptionScenario)
+                      }
+                      className="mt-2 w-full min-h-[44px] rounded-xl bg-red-500/20 border border-red-500/30 px-3 py-2 text-xs font-bold text-red-200 hover:bg-red-500/30 cursor-pointer flex items-center justify-center"
+                    >
+                      Simulate outage here
+                    </button>
+                  </div>
+                </Popup>
+              )}
             </Marker>
           );
         })}
 
-        {drawableNodes
+        {filteredNodes
           .filter((node) => removedNodeIds.has(node.id))
           .map((node) => (
             <Marker key={`offline-pulse-${node.id}`} position={latLng(node)} icon={pulseIcon} />
           ))}
 
-        {drawableNodes
+        {filteredNodes
           .filter((node) => node.id === destinationId)
           .map((node) => (
             <CircleMarker
@@ -460,8 +680,8 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
             />
           ))}
 
-        {/* Network impact status colour rings for retailers: red unreachable, amber degraded, blue rerouted */}
-        {drawableNodes
+        {/* Network impact status colour rings for retailers */}
+        {filteredNodes
           .filter((node) => typeOf(node.type) === "retailer")
           .map((node) => {
             const status = retailerImpactMap.get(node.id);
@@ -492,11 +712,12 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
           })}
       </MapContainer>
 
-      {!useCartoTiles && fallbackNoticeVisible && (
+      {!useCartoTiles && fallbackNoticeVisible && isInteractive && (
         <div className="absolute top-16 right-3 sm:right-4 z-[500] max-w-xs rounded-xl bg-black/75 border border-white/10 px-3 py-2 text-[11px] text-gray-200 shadow-2xl">
           <div className="flex items-start gap-3">
             <p>Using fallback map tiles. Add VITE_CARTO_API_KEY for the dark basemap.</p>
             <button
+              type="button"
               onClick={() => setFallbackNoticeVisible(false)}
               className="w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center text-gray-400 hover:text-white font-bold cursor-pointer"
               aria-label="Dismiss fallback tile notice"
@@ -507,40 +728,56 @@ export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean
         </div>
       )}
 
-      <div className="absolute left-3 sm:left-4 bottom-3 sm:bottom-4 z-[500] space-y-2">
-        {skippedCount > 0 && (
-          <div className="rounded-xl bg-black/70 border border-white/10 px-3 py-2 text-[11px] text-yellow-200">
-            {skippedCount} nodes skipped without coordinates.
-          </div>
-        )}
-        <div className="rounded-xl bg-black/70 border border-white/10 overflow-hidden">
-          <button
-            onClick={() => setLegendOpen((open) => !open)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-white hover:bg-white/10 cursor-pointer flex items-center"
-          >
-            Legend
-          </button>
-          {legendOpen && (
-            <div className="px-3 pb-3 space-y-2 text-[11px] text-gray-300">
-              {Object.entries(TYPE_COLORS).map(([type, color]) => (
-                <div key={type} className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full" style={{ background: color }} />
-                  <span className="capitalize">{type}</span>
-                </div>
-              ))}
-              <div className="pt-2 border-t border-white/10 space-y-1">
-                <p><span className="text-red-400 font-bold">Red ring</span> unreachable retailer</p>
-                <p><span className="text-amber-400 font-bold">Amber ring</span> degraded retailer</p>
-                <p><span className="text-blue-400 font-bold">Blue ring</span> rerouted retailer</p>
-                <p><span className="text-brand-blue">Blue thick</span> chosen route</p>
-                <p><span className="text-yellow-400">Amber</span> degraded route</p>
-                <p><span className="text-red-400">Red dashed</span> offline route</p>
-                <p>Rail dashed, air dotted, sea curved</p>
-              </div>
+      {/* Legend for standalone view if not in dedicated map workspace */}
+      {isInteractive && !onSelectNode && (
+        <div className="absolute left-3 sm:left-4 bottom-3 sm:bottom-4 z-[500] space-y-2">
+          {skippedCount > 0 && (
+            <div className="rounded-xl bg-black/70 border border-white/10 px-3 py-2 text-[11px] text-yellow-200">
+              {skippedCount} nodes skipped without coordinates.
             </div>
           )}
+          <div className="rounded-xl bg-black/70 border border-white/10 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setLegendOpen((open) => !open)}
+              className="w-full min-h-[44px] px-3.5 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-white hover:bg-white/10 cursor-pointer flex items-center"
+            >
+              Legend
+            </button>
+            {legendOpen && (
+              <div className="px-3 pb-3 space-y-2 text-[11px] text-gray-300">
+                {Object.entries(TYPE_COLORS).map(([type, color]) => (
+                  <div key={type} className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full" style={{ background: color }} />
+                    <span className="capitalize">{type}</span>
+                  </div>
+                ))}
+                <div className="pt-2 border-t border-white/10 space-y-1">
+                  <p>
+                    <span className="text-red-400 font-bold">Red ring</span> unreachable retailer
+                  </p>
+                  <p>
+                    <span className="text-amber-400 font-bold">Amber ring</span> degraded retailer
+                  </p>
+                  <p>
+                    <span className="text-blue-400 font-bold">Blue ring</span> rerouted retailer
+                  </p>
+                  <p>
+                    <span className="text-brand-blue font-bold">Blue thick</span> chosen route
+                  </p>
+                  <p>
+                    <span className="text-yellow-400 font-bold">Amber</span> degraded route
+                  </p>
+                  <p>
+                    <span className="text-red-400 font-bold">Red dashed</span> offline route
+                  </p>
+                  <p>Rail dashed, air dotted, sea curved</p>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

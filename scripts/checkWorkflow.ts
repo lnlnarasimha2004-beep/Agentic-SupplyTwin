@@ -171,6 +171,69 @@ const formattedTxt = formatActionPlanText(actionPlan);
 check("Action plan text includes ASSUMPTIONS footer", formattedTxt.includes("ASSUMPTIONS") && formattedTxt.includes("modelled"));
 check("Action plan text contains reviewer details", formattedTxt.includes("Alice Smith") && formattedTxt.includes("Routing verified"));
 
+// --- Test Dashboard Metrics ---
+import {
+  facilitiesOnline,
+  routesAvailable,
+  routeAvailabilityPct,
+  retailersAtRisk,
+  modelledWeeklyExposure,
+  networkComposition,
+  availabilityStatusTone,
+  facilitiesStatusTone,
+  retailersRiskStatusTone,
+  exposureStatusTone,
+  deriveAlerts,
+} from "../src/lib/dashboardMetrics";
+
+// Before any run
+const preFacilities = facilitiesOnline(data, null);
+check("Before run: all facilities are online", preFacilities.online === data.locations.length && preFacilities.total === data.locations.length);
+
+const preRoutes = routesAvailable(data, null);
+check("Before run: all routes are available", preRoutes.available === data.routes.length && preRoutes.total === data.routes.length);
+
+const preAvailPct = routeAvailabilityPct(data, null, null);
+check("Before run: route availability is 100%", preAvailPct === 100);
+
+const preAtRisk = retailersAtRisk(null);
+check("Before run: retailersAtRisk is null", preAtRisk === null);
+
+const preExposure = modelledWeeklyExposure(null);
+check("Before run: modelledWeeklyExposure is null", preExposure === null);
+
+// After D01 run (P1 is removed)
+const postFacilities = facilitiesOnline(data, decisionResult);
+check("After D01 run: facilities online reflects removed nodes", postFacilities.online === data.locations.length - 1);
+
+const postRoutes = routesAvailable(data, decisionResult);
+check("After D01 run: routes available accounts for removed routes", postRoutes.available <= data.routes.length);
+
+const postAvailPct = routeAvailabilityPct(data, decisionResult, networkImpact);
+check("After D01 run: route availability pct is calculated from network candidates", postAvailPct > 0 && postAvailPct <= 100);
+
+const postAtRisk = retailersAtRisk(networkImpact);
+check("After D01 run: retailersAtRisk returns valid counts", postAtRisk !== null && postAtRisk.total === networkImpact.totalRetailers && postAtRisk.affected === networkImpact.retailersAffected);
+
+const postExposure = modelledWeeklyExposure(networkImpact);
+check("After D01 run: exposure matches networkImpact estimatedWeeklyCostImpact", postExposure === networkImpact.estimatedWeeklyCostImpact);
+
+const comp = networkComposition(data);
+check("networkComposition counts all locations and routes", comp.totalNodes === data.locations.length && comp.totalRoutes === data.routes.length);
+check("networkComposition categorizes node types", comp.nodesByType["supplier"] > 0 && comp.nodesByType["retailer"] > 0);
+check("networkComposition categorizes route modes", comp.routesByMode["sea"] > 0 || comp.routesByMode["road"] > 0);
+
+// Status tone mappings
+check("availabilityStatusTone >= 95 is success", availabilityStatusTone(98) === "success");
+check("availabilityStatusTone 85 is warning", availabilityStatusTone(85) === "warning");
+check("availabilityStatusTone 70 is danger", availabilityStatusTone(70) === "danger");
+check("facilitiesStatusTone unrun is neutral", facilitiesStatusTone(24, 24, false) === "neutral");
+check("retailersRiskStatusTone null is neutral", retailersRiskStatusTone(null) === "neutral");
+check("exposureStatusTone null is neutral", exposureStatusTone(null) === "neutral");
+
+const alerts = deriveAlerts(decisionResult, networkImpact);
+check("deriveAlerts produces alerts for offline assets and affected retailers", alerts.length > 0 && alerts.some((a) => a.kind === "node_offline"));
+
 // --- Output Results ---
 const failed = checks.filter((c) => !c.passed);
 if (failed.length > 0) {

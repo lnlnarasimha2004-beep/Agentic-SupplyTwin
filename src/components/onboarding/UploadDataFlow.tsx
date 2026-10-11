@@ -1,5 +1,6 @@
 import { AlertCircle, ArrowLeft, CheckCircle2, FileText } from "lucide-react";
 import { ChangeEvent, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAppContext } from "../../context/AppContext";
 import { parseCsvTable, ParsedCsvTable } from "../../lib/parseCsv";
@@ -191,6 +192,7 @@ function FileInput({
 
 export default function UploadDataFlow({ onBack }: { onBack: () => void }) {
   const { loadSupplyData } = useAppContext();
+  const navigate = useNavigate();
   const [files, setFiles] = useState<Record<FileKey, LoadedCsv | null>>({
     locations: null,
     routes: null,
@@ -325,6 +327,7 @@ export default function UploadDataFlow({ onBack }: { onBack: () => void }) {
     if (!mappedData || errors.length > 0) return;
     loadSupplyData(mappedData, "upload");
     toast.success("Uploaded dataset loaded.");
+    navigate("/app");
   };
 
   return (

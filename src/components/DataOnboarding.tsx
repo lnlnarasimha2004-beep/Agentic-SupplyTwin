@@ -1,6 +1,7 @@
-import { Download, FileUp, PlayCircle, ShieldCheck } from "lucide-react";
+import { Download, FileUp, PlayCircle, ShieldCheck, ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAppContext } from "../context/AppContext";
 import { validateSupplyChainCsv } from "../lib/validate";
@@ -51,7 +52,7 @@ function OptionCard({
   return (
     <button
       onClick={onClick}
-      className="glass text-left p-5 rounded-2xl border border-white/10 hover:border-brand-blue/50 hover:bg-white/[0.04] transition-all active:scale-[0.99]"
+      className="glass text-left p-5 rounded-2xl border border-white/10 hover:border-brand-blue/50 hover:bg-white/[0.04] transition-all active:scale-[0.99] cursor-pointer"
     >
       <div className="w-11 h-11 rounded-xl bg-brand-blue/10 border border-brand-blue/20 flex items-center justify-center text-brand-blue mb-4">
         {icon}
@@ -63,7 +64,8 @@ function OptionCard({
 }
 
 export default function DataOnboarding() {
-  const { loadSupplyData } = useAppContext();
+  const { supplyData, loadSupplyData } = useAppContext();
+  const navigate = useNavigate();
   const [mode, setMode] = useState<"options" | "upload">("options");
   const [isLoadingDemo, setIsLoadingDemo] = useState(false);
 
@@ -88,6 +90,7 @@ export default function DataOnboarding() {
 
       loadSupplyData(result.data, "demo");
       toast.success("Demo dataset loaded.");
+      navigate("/app");
     } catch (error) {
       toast.error("Could not load the demo dataset.");
       console.error(error);
@@ -97,19 +100,31 @@ export default function DataOnboarding() {
   };
 
   return (
-    <section className="flex-grow min-w-0 overflow-y-auto custom-scrollbar p-4 sm:p-6">
-      <div className="max-w-6xl mx-auto min-h-full flex flex-col justify-center gap-6">
-        <div className="space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full bg-green-500/10 border border-green-500/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-green-400">
-            <ShieldCheck className="w-3 h-3" />
-            Browser-only processing
+    <section className="flex-grow min-w-0 overflow-y-auto custom-scrollbar p-4 sm:p-6 min-h-screen flex items-center justify-center">
+      <div className="max-w-6xl w-full mx-auto my-auto py-8 flex flex-col justify-center gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full bg-green-500/10 border border-green-500/20 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-green-400">
+              <ShieldCheck className="w-3 h-3" />
+              Browser-only processing
+            </div>
+            <h2 className="text-[clamp(1.5rem,5vw,2.5rem)] font-black tracking-tight text-white">
+              Load a supply chain dataset
+            </h2>
+            <p className="text-sm sm:text-base text-gray-400 max-w-2xl leading-relaxed">
+              Your files are processed entirely in your browser and are never uploaded to any server.
+            </p>
           </div>
-          <h2 className="text-[clamp(1.5rem,5vw,2.5rem)] font-black tracking-tight text-white">
-            Load a supply chain dataset
-          </h2>
-          <p className="text-sm sm:text-base text-gray-400 max-w-2xl leading-relaxed">
-            Your files are processed entirely in your browser and are never uploaded to any server.
-          </p>
+
+          {supplyData && (
+            <Link
+              to="/app"
+              className="h-10 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-bold inline-flex items-center gap-2 transition-colors shrink-0"
+            >
+              <span>Return to Dashboard</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          )}
         </div>
 
         {mode === "options" ? (

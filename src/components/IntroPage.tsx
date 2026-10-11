@@ -20,8 +20,12 @@ import {
   TrendingUp
 } from "lucide-react";
 
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useAppContext } from "../context/AppContext";
+
 interface IntroPageProps {
-  onStart: () => void;
+  onStart?: () => void;
 }
 
 // Subtle Starfield Component
@@ -219,6 +223,20 @@ const InteractiveBackground = () => {
 };
 
 export default function IntroPage({ onStart }: IntroPageProps) {
+  const navigate = useNavigate();
+  const { markWelcomeSeen } = useAuth();
+  const { supplyData } = useAppContext();
+
+  const handleStart = () => {
+    markWelcomeSeen();
+    onStart?.();
+    if (supplyData) {
+      navigate("/app");
+    } else {
+      navigate("/setup");
+    }
+  };
+
   const containerRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -336,7 +354,7 @@ export default function IntroPage({ onStart }: IntroPageProps) {
             className="flex flex-wrap justify-center gap-4 sm:gap-6 w-full"
           >
             <button
-              onClick={onStart}
+              onClick={handleStart}
               className="w-full sm:w-auto px-6 sm:px-10 py-4 sm:py-5 min-h-[48px] bg-white text-black font-black rounded-2xl flex items-center justify-center gap-3 hover:bg-brand-blue hover:text-white transition-all transform hover:-translate-y-1 shadow-[0_0_40px_rgba(255,255,255,0.1)] group cursor-pointer"
             >
               LAUNCH INTERFACE
@@ -514,7 +532,7 @@ export default function IntroPage({ onStart }: IntroPageProps) {
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              onClick={onStart}
+              onClick={handleStart}
               className="group relative w-full sm:w-auto px-8 sm:px-16 py-5 sm:py-8 bg-white text-black font-black text-lg sm:text-2xl rounded-2xl sm:rounded-[2.5rem] overflow-hidden transition-all shadow-[0_0_80px_rgba(255,255,255,0.06)] hover:shadow-brand-blue/30 cursor-pointer"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-brand-blue to-brand-purple opacity-0 group-hover:opacity-100 transition-opacity" />

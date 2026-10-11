@@ -78,14 +78,14 @@ function MapButtons({
 }) {
   const map = useMap();
   return (
-    <div className="absolute top-4 right-4 z-[500] flex gap-2">
+    <div className="absolute top-3 sm:top-4 right-3 sm:right-4 z-[500] flex gap-2">
       <button
         onClick={() => {
           map.invalidateSize();
           if (focusBounds) map.fitBounds(focusBounds, { padding: [50, 50], maxZoom: 7 });
         }}
         disabled={!focusBounds}
-        className="h-9 px-3 rounded-xl bg-black/70 border border-white/10 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        className="h-10 min-h-[44px] px-3.5 rounded-xl bg-black/75 border border-white/10 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
       >
         Focus
       </button>
@@ -94,7 +94,7 @@ function MapButtons({
           map.invalidateSize();
           if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
         }}
-        className="h-9 px-3 rounded-xl bg-black/70 border border-white/10 text-xs font-bold text-white hover:bg-white/10 transition-colors"
+        className="h-10 min-h-[44px] px-3.5 rounded-xl bg-black/75 border border-white/10 text-xs font-bold text-white hover:bg-white/10 transition-colors cursor-pointer"
       >
         Recenter
       </button>
@@ -114,11 +114,18 @@ function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
   return null;
 }
 
-function MapResize({ trigger }: { trigger: boolean }) {
+function MapResize({ trigger, activeTab }: { trigger: boolean; activeTab?: string }) {
   const map = useMap();
   useEffect(() => {
-    window.setTimeout(() => map.invalidateSize(), 120);
-  }, [map, trigger]);
+    const t1 = window.setTimeout(() => map.invalidateSize(), 50);
+    const t2 = window.setTimeout(() => map.invalidateSize(), 200);
+    const t3 = window.setTimeout(() => map.invalidateSize(), 400);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [map, trigger, activeTab]);
   return null;
 }
 
@@ -226,7 +233,7 @@ const routeStyle = (route: Route, status: RouteStatus) => {
   return base;
 };
 
-export default function MapView({ fullscreen }: { fullscreen: boolean }) {
+export default function MapView({ fullscreen, activeTab }: { fullscreen: boolean; activeTab?: string }) {
   const {
     supplyData,
     decisionResult,
@@ -360,7 +367,7 @@ export default function MapView({ fullscreen }: { fullscreen: boolean }) {
           />
         )}
         <FitBounds bounds={bounds} refreshKey={`${supplyData?.locations.length ?? 0}-${destinationId}`} />
-        <MapResize trigger={fullscreen} />
+        <MapResize trigger={fullscreen} activeTab={activeTab} />
         <ZoomWatcher onZoom={setZoom} />
         <MapButtons bounds={bounds} focusBounds={focusBounds} />
 
@@ -420,7 +427,7 @@ export default function MapView({ fullscreen }: { fullscreen: boolean }) {
                         description: `Ad-hoc outage at ${node.name}`,
                       } satisfies DisruptionScenario)
                     }
-                    className="mt-2 w-full rounded-lg bg-red-500/20 border border-red-500/30 px-2 py-1 text-[11px] font-bold text-red-200 hover:bg-red-500/30"
+                    className="mt-2 w-full min-h-[44px] rounded-xl bg-red-500/20 border border-red-500/30 px-3 py-2 text-xs font-bold text-red-200 hover:bg-red-500/30 cursor-pointer flex items-center justify-center"
                   >
                     Simulate outage here
                   </button>
@@ -449,12 +456,12 @@ export default function MapView({ fullscreen }: { fullscreen: boolean }) {
       </MapContainer>
 
       {!useCartoTiles && fallbackNoticeVisible && (
-        <div className="absolute top-16 right-4 z-[500] max-w-xs rounded-xl bg-black/75 border border-white/10 px-3 py-2 text-[11px] text-gray-200 shadow-2xl">
+        <div className="absolute top-16 right-3 sm:right-4 z-[500] max-w-xs rounded-xl bg-black/75 border border-white/10 px-3 py-2 text-[11px] text-gray-200 shadow-2xl">
           <div className="flex items-start gap-3">
             <p>Using fallback map tiles. Add VITE_CARTO_API_KEY for the dark basemap.</p>
             <button
               onClick={() => setFallbackNoticeVisible(false)}
-              className="text-gray-400 hover:text-white font-bold"
+              className="w-9 h-9 min-h-[36px] min-w-[36px] flex items-center justify-center text-gray-400 hover:text-white font-bold cursor-pointer"
               aria-label="Dismiss fallback tile notice"
             >
               x
@@ -463,7 +470,7 @@ export default function MapView({ fullscreen }: { fullscreen: boolean }) {
         </div>
       )}
 
-      <div className="absolute left-4 bottom-4 z-[500] space-y-2">
+      <div className="absolute left-3 sm:left-4 bottom-3 sm:bottom-4 z-[500] space-y-2">
         {skippedCount > 0 && (
           <div className="rounded-xl bg-black/70 border border-white/10 px-3 py-2 text-[11px] text-yellow-200">
             {skippedCount} nodes skipped without coordinates.
@@ -472,7 +479,7 @@ export default function MapView({ fullscreen }: { fullscreen: boolean }) {
         <div className="rounded-xl bg-black/70 border border-white/10 overflow-hidden">
           <button
             onClick={() => setLegendOpen((open) => !open)}
-            className="w-full px-3 py-2 text-left text-[10px] font-bold uppercase tracking-widest text-white hover:bg-white/10"
+            className="w-full min-h-[44px] px-3.5 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-white hover:bg-white/10 cursor-pointer flex items-center"
           >
             Legend
           </button>

@@ -4,25 +4,169 @@ import { useAppContext } from "../context/AppContext";
 const money = (value: number) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
-export default function RouteMatrix() {
+interface RouteMatrixProps {
+  onSelectCandidate?: (pathId: string) => void;
+  isMobileTab?: boolean;
+}
+
+export default function RouteMatrix({ onSelectCandidate, isMobileTab }: RouteMatrixProps = {}) {
   const { decisionResult, simulationStatus, previewPathId, setPreviewPathId } = useAppContext();
   const candidates = decisionResult?.rankedCandidates ?? [];
 
+  const handleCardClick = (pathId: string) => {
+    setPreviewPathId(previewPathId === pathId ? null : pathId);
+    onSelectCandidate?.(pathId);
+  };
+
+  if (isMobileTab) {
+    return (
+      <section className="p-4 sm:p-6 pb-28 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Route className="w-4 h-4 text-brand-blue" />
+            <h2 className="text-xs font-bold uppercase tracking-widest text-white">
+              Candidate Routes
+            </h2>
+          </div>
+          <span className="text-xs font-mono text-gray-400">
+            {candidates.length} options
+          </span>
+        </div>
+
+        {candidates.length > 0 ? (
+          <div className="space-y-3">
+            {candidates.map((candidate) => (
+              <div
+                key={candidate.pathId}
+                onClick={() => handleCardClick(candidate.pathId)}
+                className={`glass p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${
+                  previewPathId === candidate.pathId
+                    ? "border-brand-blue bg-brand-blue/15 shadow-lg shadow-brand-blue/20"
+                    : "border-white/10 hover:border-white/20"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                      candidate.status === "Optimal"
+                        ? "bg-green-500/10 text-green-400 border border-green-500/20"
+                        : candidate.status === "Vetoed"
+                          ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                          : "bg-white/5 text-gray-300 border border-white/10"
+                    }`}
+                  >
+                    {candidate.status}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white">
+                    Score: {pct(candidate.weightedScore)}
+                  </span>
+                </div>
+
+                <p className="text-xs font-semibold text-gray-200 mb-3 break-all leading-snug">
+                  {candidate.pathId}
+                </p>
+
+                <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/5 text-center">
+                  <div className="p-1.5 rounded-lg bg-white/[0.03]">
+                    <p className="text-[10px] text-gray-400 uppercase font-bold">Cost</p>
+                    <p className="text-xs font-bold text-white mt-0.5">{money(candidate.metrics.totalCost)}</p>
+                  </div>
+                  <div className="p-1.5 rounded-lg bg-white/[0.03]">
+                    <p className="text-[10px] text-gray-400 uppercase font-bold">Days</p>
+                    <p className="text-xs font-bold text-white mt-0.5">{candidate.metrics.totalDays.toFixed(1)}d</p>
+                  </div>
+                  <div className="p-1.5 rounded-lg bg-white/[0.03]">
+                    <p className="text-[10px] text-gray-400 uppercase font-bold">Risk</p>
+                    <p className="text-xs font-bold text-white mt-0.5">{pct(candidate.metrics.pathRisk)}</p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center justify-end text-[11px] text-brand-blue font-semibold">
+                  Tap to preview on map &rarr;
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="glass rounded-2xl p-6 text-center text-xs text-gray-400 border border-white/10">
+            {simulationStatus === "running"
+              ? "Scoring candidate routes..."
+              : "Run a simulation to populate candidate routes."}
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section className="px-6 pb-6">
+    <section className="px-4 sm:px-6 pb-6">
       <div className="glass rounded-2xl border border-white/10 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
           <div className="flex items-center gap-2">
             <Route className="w-4 h-4 text-brand-blue" />
-            <h2 className="text-[10px] font-bold uppercase tracking-widest text-white">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-white">
               Multi-Route Optimization Matrix
             </h2>
           </div>
-          <span className="text-[10px] text-gray-500">
+          <span className="text-xs text-gray-400">
             {candidates.length} candidates
           </span>
         </div>
-        <div className="overflow-x-auto custom-scrollbar">
+
+        {/* Stacked cards for mobile below md */}
+        <div className="md:hidden p-3 space-y-3">
+          {candidates.length > 0 ? (
+            candidates.map((candidate) => (
+              <div
+                key={candidate.pathId}
+                onClick={() => handleCardClick(candidate.pathId)}
+                className={`p-3 rounded-xl border transition-all cursor-pointer ${
+                  previewPathId === candidate.pathId
+                    ? "border-brand-blue bg-brand-blue/15"
+                    : "border-white/10 bg-white/[0.02]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                      candidate.status === "Optimal"
+                        ? "bg-green-500/10 text-green-400 border border-green-500/20"
+                        : candidate.status === "Vetoed"
+                          ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                          : "bg-white/5 text-gray-300 border border-white/10"
+                    }`}
+                  >
+                    {candidate.status}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white">
+                    Score: {pct(candidate.weightedScore)}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-200 mb-2 truncate">{candidate.pathId}</p>
+                <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
+                  <div className="p-1 rounded bg-white/5">
+                    <span className="text-[10px] text-gray-400 block">Cost</span>
+                    <span className="font-semibold text-white">{money(candidate.metrics.totalCost)}</span>
+                  </div>
+                  <div className="p-1 rounded bg-white/5">
+                    <span className="text-[10px] text-gray-400 block">Days</span>
+                    <span className="font-semibold text-white">{candidate.metrics.totalDays.toFixed(1)}</span>
+                  </div>
+                  <div className="p-1 rounded bg-white/5">
+                    <span className="text-[10px] text-gray-400 block">Risk</span>
+                    <span className="font-semibold text-white">{pct(candidate.metrics.pathRisk)}</span>
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="p-4 text-center text-xs text-gray-400">
+              {simulationStatus === "running" ? "Scoring candidate routes..." : "Run a simulation to populate the matrix."}
+            </p>
+          )}
+        </div>
+
+        {/* Wide table for md and desktop */}
+        <div className="hidden md:block overflow-x-auto custom-scrollbar">
           <table className="min-w-[900px] w-full text-left text-xs">
             <thead className="text-gray-500 uppercase bg-white/[0.02]">
               <tr>

@@ -148,7 +148,7 @@ function MappingSection({
             <select
               value={mapping[field.key] ?? ""}
               onChange={(event) => onChange({ ...mapping, [field.key]: event.target.value })}
-              className="w-full h-10 bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white outline-none focus:border-brand-blue/50"
+              className="w-full h-11 min-h-[44px] bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white outline-none focus:border-brand-blue/50"
             >
               <option className="bg-neutral-900" value="">Not mapped</option>
               {file.table.headers.map((header) => (
@@ -329,7 +329,7 @@ export default function UploadDataFlow({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="text-xs font-bold text-gray-400 hover:text-white flex items-center gap-2">
+      <button onClick={onBack} className="text-xs font-bold text-gray-400 hover:text-white flex items-center gap-2 min-h-[44px] py-2 cursor-pointer">
         <ArrowLeft className="w-4 h-4" />
         Back to options
       </button>
@@ -360,7 +360,7 @@ export default function UploadDataFlow({ onBack }: { onBack: () => void }) {
                 <select
                   value={typeMapping[type] ?? ""}
                   onChange={(event) => setTypeMapping((current) => ({ ...current, [type]: event.target.value }))}
-                  className="w-full h-10 bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white outline-none focus:border-brand-blue/50"
+                  className="w-full h-11 min-h-[44px] bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white outline-none focus:border-brand-blue/50"
                 >
                   <option className="bg-neutral-900" value="">Choose type</option>
                   {ALLOWED_TYPES.map((allowedType) => (
@@ -438,7 +438,7 @@ export default function UploadDataFlow({ onBack }: { onBack: () => void }) {
       <button
         onClick={loadData}
         disabled={!mappedData || errors.length > 0}
-        className="w-full h-12 bg-brand-blue hover:bg-brand-blue/90 disabled:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-2xl font-bold transition-all"
+        className="w-full h-12 min-h-[48px] bg-brand-blue hover:bg-brand-blue/90 disabled:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-2xl font-bold transition-all cursor-pointer"
       >
         Load into dashboard
       </button>

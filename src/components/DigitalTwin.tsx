@@ -1,4 +1,4 @@
-import { Network, Search, Maximize2, Minimize2, Loader2, Map as MapIcon, GitBranch } from "lucide-react";
+import { Network, Search, Maximize2, Minimize2, Loader2, Map as MapIcon, GitBranch, Play } from "lucide-react";
 import { motion } from "motion/react";
 import { useState, useMemo, useEffect } from "react";
 import { useAppContext } from "../context/AppContext";
@@ -118,8 +118,8 @@ export const initialEdges: Edge[] = [
   },
 ];
 
-export default function DigitalTwin() {
-  const { simulationStatus, modifiedGraph, supplyData } = useAppContext();
+export default function DigitalTwin({ activeTab }: { activeTab?: string } = {}) {
+  const { simulationStatus, modifiedGraph, supplyData, runSimulation } = useAppContext();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [view, setView] = useState<"map" | "graph">("map");
@@ -166,61 +166,63 @@ export default function DigitalTwin() {
   return (
     <section
       id="digital-twin"
-      className={`flex-grow flex flex-col p-6 min-w-0 transition-all duration-300 ${
+      className={`flex-grow flex flex-col p-3 sm:p-6 min-w-0 transition-all duration-300 ${
         isFullscreen
-          ? "fixed inset-0 z-50 bg-neutral-950 p-10"
-          : "relative"
+          ? "fixed inset-0 z-50 bg-neutral-950 p-4 sm:p-10"
+          : "relative h-full"
       }`}
     >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <Network className="w-5 h-5 text-brand-blue" />
-          <h2 className="text-sm font-bold uppercase tracking-widest text-white">
-            Digital Twin Visualization
+      <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <Network className="w-5 h-5 text-brand-blue shrink-0" />
+          <h2 className="text-xs sm:text-sm font-bold uppercase tracking-widest text-white truncate">
+            Digital Twin
           </h2>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="h-8 rounded-lg bg-white/5 border border-white/10 p-1 flex items-center gap-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="h-9 sm:h-8 rounded-lg bg-white/5 border border-white/10 p-1 flex items-center gap-1">
             <button
               onClick={() => canShowMap && setView("map")}
               disabled={!canShowMap}
-              className={`h-6 px-2 rounded-md text-[10px] font-bold flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`h-7 sm:h-6 px-2.5 sm:px-2 rounded-md text-xs font-bold flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
                 view === "map" ? "bg-brand-blue text-white" : "text-gray-400 hover:text-white"
               }`}
             >
-              <MapIcon className="w-3 h-3" />
+              <MapIcon className="w-3.5 h-3.5" />
               Map
             </button>
             <button
               onClick={() => setView("graph")}
-              className={`h-6 px-2 rounded-md text-[10px] font-bold flex items-center gap-1 transition-colors ${
+              className={`h-7 sm:h-6 px-2.5 sm:px-2 rounded-md text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${
                 view === "graph" ? "bg-brand-blue text-white" : "text-gray-400 hover:text-white"
               }`}
             >
-              <GitBranch className="w-3 h-3" />
+              <GitBranch className="w-3.5 h-3.5" />
               Graph
             </button>
           </div>
-          <div className="h-8 px-3 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2 hover:bg-white/10 transition-colors group focus-within:ring-1 focus-within:ring-brand-blue/50 focus-within:bg-white/10">
-            <Search className="w-4 h-4 text-gray-400 group-focus-within:text-brand-blue" />
+          <div className="h-9 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-white/5 border border-white/10 flex items-center gap-1.5 hover:bg-white/10 transition-colors group focus-within:ring-1 focus-within:ring-brand-blue/50 focus-within:bg-white/10">
+            <Search className="w-3.5 h-3.5 text-gray-400 group-focus-within:text-brand-blue" />
             <input
               type="text"
-              placeholder="Search Nodes..."
+              placeholder="Search..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent border-none outline-none text-[11px] font-medium text-gray-200 placeholder:text-gray-500 w-24 sm:w-32 transition-all"
+              className="bg-transparent border-none outline-none text-xs font-medium text-gray-200 placeholder:text-gray-500 w-16 xs:w-20 sm:w-32 transition-all"
             />
           </div>
-          <div
+          <button
+            type="button"
+            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center cursor-pointer hover:bg-white/10 transition-colors"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center cursor-pointer hover:bg-white/10 transition-colors"
           >
             {isFullscreen ? (
               <Minimize2 className="w-4 h-4 text-gray-400" />
             ) : (
               <Maximize2 className="w-4 h-4 text-gray-400" />
             )}
-          </div>
+          </button>
         </div>
       </div>
 
@@ -312,7 +314,7 @@ export default function DigitalTwin() {
             </div>
           </div>
         ) : view === "map" && canShowMap ? (
-          <MapView fullscreen={isFullscreen} />
+          <MapView fullscreen={isFullscreen} activeTab={activeTab} />
         ) : (
           <div className="absolute inset-0">
             <ReactFlow
@@ -337,6 +339,17 @@ export default function DigitalTwin() {
         )}
 
       </div>
+
+      {supplyData && (
+        <button
+          onClick={runSimulation}
+          disabled={simulationStatus === "running"}
+          className="fixed md:hidden bottom-20 left-4 right-4 z-[400] h-12 min-h-[48px] bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 text-white rounded-2xl flex items-center justify-center gap-2 font-bold shadow-xl shadow-brand-blue/30 active:scale-95 transition-all cursor-pointer"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          {simulationStatus === "running" ? "Running Simulation..." : "Run Simulation"}
+        </button>
+      )}
     </section>
   );
 }

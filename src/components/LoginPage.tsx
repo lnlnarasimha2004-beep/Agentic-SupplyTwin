@@ -34,14 +34,14 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
   };
 
   return (
-    <div className="relative z-10 flex items-center justify-center min-h-screen w-full px-4">
+    <div className="relative z-10 flex items-center justify-center min-h-dvh w-full px-4 py-6">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
         className="w-full max-w-md"
       >
-        <div className="glass p-8 rounded-3xl overflow-hidden relative group">
+        <div className="glass p-6 sm:p-8 rounded-3xl overflow-hidden relative group">
           {/* Decorative glow background element */}
           <div className="absolute -top-24 -right-24 w-48 h-48 bg-brand-blue/20 rounded-full blur-[60px] group-hover:bg-brand-blue/30 transition-all duration-700" />
           <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-brand-purple/20 rounded-full blur-[60px] group-hover:bg-brand-purple/30 transition-all duration-700" />
@@ -56,7 +56,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               >
                 <Lock className="text-white w-8 h-8" />
               </motion.div>
-              <h1 className="text-3xl font-bold tracking-tight text-white mb-2">Welcome Back</h1>
+              <h1 className="text-[clamp(1.5rem,6vw,2rem)] font-bold tracking-tight text-white mb-2">Welcome Back</h1>
               <p className="text-gray-400 text-sm">Sign in to access your digital twin</p>
             </div>
 

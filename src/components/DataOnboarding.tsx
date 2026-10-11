@@ -104,7 +104,7 @@ export default function DataOnboarding() {
             <ShieldCheck className="w-3 h-3" />
             Browser-only processing
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+          <h2 className="text-[clamp(1.5rem,5vw,2.5rem)] font-black tracking-tight text-white">
             Load a supply chain dataset
           </h2>
           <p className="text-sm sm:text-base text-gray-400 max-w-2xl leading-relaxed">

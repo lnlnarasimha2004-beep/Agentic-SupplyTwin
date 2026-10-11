@@ -19,16 +19,17 @@ export default function App() {
   return (
     <AppProvider>
       <Toaster position="top-right" theme="dark" richColors />
-      <div className="flex flex-col h-screen overflow-hidden bg-app-bg selection:bg-brand-blue/30 relative">
+      <div className="flex flex-col min-h-dvh desktop:h-screen desktop:overflow-hidden bg-app-bg selection:bg-brand-blue/30 relative overflow-x-hidden">
         {/* Background radial gradients for depth */}
         <div className="fixed inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-0 left-1/4 w-[1000px] h-[600px] bg-brand-blue/15 rounded-full blur-[120px] -translate-y-1/2" />
-          <div className="absolute bottom-0 right-1/4 w-[800px] h-[500px] bg-brand-purple/15 rounded-full blur-[120px] translate-y-1/2" />
+          <div className="hidden sm:block absolute top-0 left-1/4 w-[1000px] h-[600px] bg-brand-blue/15 rounded-full blur-[120px] -translate-y-1/2" />
+          <div className="hidden sm:block absolute bottom-0 right-1/4 w-[800px] h-[500px] bg-brand-purple/15 rounded-full blur-[120px] translate-y-1/2" />
+          <div className="sm:hidden absolute top-0 left-1/2 w-[300px] h-[300px] bg-brand-blue/10 rounded-full blur-[60px] -translate-x-1/2 -translate-y-1/2" />
         </div>
 
-        {/* Ambient noise texture overlay */}
+        {/* Ambient noise texture overlay - hidden on mobile for performance */}
         <div
-          className="fixed inset-0 opacity-[0.03] pointer-events-none z-[100]"
+          className="hidden md:block fixed inset-0 opacity-[0.03] pointer-events-none z-[100]"
           style={{
             backgroundImage:
               'url("https://grainy-gradients.vercel.app/noise.svg")',
@@ -44,7 +45,7 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.4 }}
-              className="relative z-10 w-full h-full"
+              className="relative z-10 w-full flex-grow flex flex-col min-h-0"
             >
               <LoginPage onLogin={() => setPage("intro")} />
             </motion.div>
@@ -57,7 +58,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.4 }}
-              className="relative z-10 w-full h-full"
+              className="relative z-10 w-full flex-grow flex flex-col min-h-0"
             >
               <IntroPage onStart={() => setPage("dashboard")} />
             </motion.div>
@@ -69,7 +70,7 @@ export default function App() {
               initial={{ opacity: 0, scale: 1.05 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.5 }}
-              className="relative z-10 w-full h-full"
+              className="relative z-10 w-full flex-grow flex flex-col min-h-0 desktop:h-full"
             >
               <DashboardContainer />
             </motion.div>

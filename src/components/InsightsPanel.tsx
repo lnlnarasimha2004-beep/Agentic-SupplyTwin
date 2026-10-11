@@ -8,6 +8,7 @@ import {
 import { motion } from "motion/react";
 import { ReactNode } from "react";
 import { useAppContext } from "../context/AppContext";
+import AIEvaluation from "./AIEvaluation";
 
 interface InsightCardProps {
   label: string;
@@ -40,23 +41,23 @@ function InsightCard({ label, value, icon, trend, trendTone = "neutral", accent 
   return (
     <motion.div
       whileHover={{ y: -4 }}
-      className="glass p-5 rounded-2xl flex flex-col gap-3 group relative overflow-hidden"
+      className="glass p-4 sm:p-5 rounded-2xl flex flex-col gap-3 group relative overflow-hidden"
     >
       <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center border ${accentColors[accent]} transition-all group-hover:scale-110`}
+        className={`w-10 h-10 rounded-xl flex items-center justify-center border ${accentColors[accent]} transition-all group-hover:scale-110 shrink-0`}
       >
         {icon}
       </div>
       <div>
-        <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-1">
+        <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1">
           {label}
         </p>
-        <div className="flex items-end justify-between gap-2">
-          <p className="text-[13px] font-bold text-white tracking-tight break-all leading-tight">
+        <div className="flex items-end justify-between gap-1.5 sm:gap-2">
+          <p className="text-xs sm:text-[13px] font-bold text-white tracking-tight break-all leading-tight">
             {value}
           </p>
           {trend && (
-            <div className={`text-[10px] font-bold mb-1 shrink-0 ${trendColor}`}>
+            <div className={`text-[10px] sm:text-xs font-bold mb-0.5 shrink-0 ${trendColor}`}>
               {trend}
             </div>
           )}
@@ -66,7 +67,12 @@ function InsightCard({ label, value, icon, trend, trendTone = "neutral", accent 
   );
 }
 
-export default function InsightsPanel() {
+interface InsightsPanelProps {
+  className?: string;
+  isMobileTab?: boolean;
+}
+
+export default function InsightsPanel({ className, isMobileTab }: InsightsPanelProps = {}) {
   const { decisionResult, simulationStatus, supplyData } = useAppContext();
   const best = decisionResult?.disrupted;
   const removedNodeIds = new Set(
@@ -78,16 +84,24 @@ export default function InsightsPanel() {
     supplyData?.locations.filter((location) => typeOf(location.type) === "supplier") ?? [];
 
   return (
-    <aside id="decision-insights" className="w-[380px] p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
+    <aside
+      id="decision-insights"
+      className={
+        className ??
+        (isMobileTab
+          ? "w-full p-4 sm:p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar pb-28"
+          : "w-full md:w-[320px] desktop:w-[380px] shrink-0 p-4 sm:p-6 desktop:p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar")
+      }
+    >
       <div className="flex items-center justify-between">
-        <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">
           Decision Insights
         </h2>
         {simulationStatus === "completed" && best && (
           <motion.span
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="px-2 py-0.5 rounded-md bg-green-500/10 border border-green-500/20 text-[9px] font-bold text-green-500 uppercase tracking-tighter"
+            className="px-2 py-0.5 rounded-md bg-green-500/10 border border-green-500/20 text-[10px] font-bold text-green-400 uppercase tracking-wider"
           >
             Optimal Route Selected
           </motion.span>
@@ -220,6 +234,12 @@ export default function InsightsPanel() {
             <p className="text-xs text-gray-500 mt-1">
               Reliability {pct(best.metrics.pathReliability)} across {best.metrics.hops} hops.
             </p>
+          </div>
+        )}
+
+        {isMobileTab && (
+          <div className="pt-2">
+            <AIEvaluation variant="embedded" />
           </div>
         )}
       </div>

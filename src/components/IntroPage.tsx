@@ -192,7 +192,7 @@ const InteractiveBackground = () => {
           repeat: Infinity,
           ease: "linear",
         }}
-        className="absolute left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-brand-blue/40 to-transparent shadow-[0_0_20px_rgba(14,165,233,0.5)] z-20"
+        className="hidden md:block absolute left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-brand-blue/40 to-transparent shadow-[0_0_20px_rgba(14,165,233,0.5)] z-20"
       />
 
       {/* Abstract Tech Octagon */}
@@ -311,7 +311,7 @@ export default function IntroPage({ onStart }: IntroPageProps) {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-            className="text-[12vw] md:text-[8vw] font-black leading-[0.9] tracking-tighter text-white mb-10"
+            className="text-[clamp(2.5rem,8.5vw,5.5rem)] font-black leading-[0.95] tracking-tighter text-white mb-6 sm:mb-10"
           >
             AGENTIC <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue via-brand-purple to-pink-500 animate-gradient">
@@ -323,7 +323,7 @@ export default function IntroPage({ onStart }: IntroPageProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.2 }}
-            className="text-xl md:text-2xl text-gray-400 max-w-3xl mx-auto font-light leading-relaxed mb-12"
+            className="text-base sm:text-xl md:text-2xl text-gray-400 max-w-3xl mx-auto font-light leading-relaxed mb-8 sm:mb-12"
           >
             The next generation of supply chain intelligence. Autonomous agents 
             operating in synchrony to navigate the most complex global logistics disruptions.
@@ -333,14 +333,14 @@ export default function IntroPage({ onStart }: IntroPageProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.4 }}
-            className="flex flex-wrap justify-center gap-6"
+            className="flex flex-wrap justify-center gap-4 sm:gap-6 w-full"
           >
             <button
               onClick={onStart}
-              className="px-10 py-5 bg-white text-black font-black rounded-2xl flex items-center gap-3 hover:bg-brand-blue hover:text-white transition-all transform hover:-translate-y-1 shadow-[0_0_40px_rgba(255,255,255,0.1)] group cursor-pointer"
+              className="w-full sm:w-auto px-6 sm:px-10 py-4 sm:py-5 min-h-[48px] bg-white text-black font-black rounded-2xl flex items-center justify-center gap-3 hover:bg-brand-blue hover:text-white transition-all transform hover:-translate-y-1 shadow-[0_0_40px_rgba(255,255,255,0.1)] group cursor-pointer"
             >
               LAUNCH INTERFACE
-              <ArrowRight className="w-6 h-6 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6 group-hover:translate-x-1 transition-transform" />
             </button>
           </motion.div>
         </div>
@@ -392,9 +392,9 @@ export default function IntroPage({ onStart }: IntroPageProps) {
                   <p className="text-white font-bold text-left">Predictive Routing Mesh 04.x</p>
                 </div>
               </div>
-              <div className="absolute -bottom-8 -right-8 w-32 h-32 glass rounded-3xl flex flex-col items-center justify-center border-brand-purple/30 glow-purple">
-                <p className="text-3xl font-black text-white">94%</p>
-                <p className="text-[10px] text-gray-400 uppercase font-bold text-center px-2">Accuracy Improvement</p>
+              <div className="absolute bottom-4 right-4 sm:-bottom-8 sm:-right-8 w-24 h-24 sm:w-32 sm:h-32 glass rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center border-brand-purple/30 glow-purple">
+                <p className="text-2xl sm:text-3xl font-black text-white">94%</p>
+                <p className="text-[10px] text-gray-400 uppercase font-bold text-center px-1 sm:px-2">Accuracy Improvement</p>
               </div>
             </div>
           </div>
@@ -512,15 +512,15 @@ export default function IntroPage({ onStart }: IntroPageProps) {
             </div>
             
             <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
               onClick={onStart}
-              className="group relative px-20 py-10 bg-white text-black font-black text-2xl rounded-[2.5rem] overflow-hidden transition-all shadow-[0_0_100px_rgba(255,255,255,0.05)] hover:shadow-brand-blue/30 cursor-pointer"
+              className="group relative w-full sm:w-auto px-8 sm:px-16 py-5 sm:py-8 bg-white text-black font-black text-lg sm:text-2xl rounded-2xl sm:rounded-[2.5rem] overflow-hidden transition-all shadow-[0_0_80px_rgba(255,255,255,0.06)] hover:shadow-brand-blue/30 cursor-pointer"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-brand-blue to-brand-purple opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="relative z-10 flex items-center justify-center gap-6 group-hover:text-white transition-colors">
+              <span className="relative z-10 flex items-center justify-center gap-4 sm:gap-6 group-hover:text-white transition-colors">
                 ENTER THE TWIN
-                <ArrowRight className="w-8 h-8 group-hover:translate-x-3 transition-transform" />
+                <ArrowRight className="w-6 h-6 sm:w-8 sm:h-8 group-hover:translate-x-2 transition-transform" />
               </span>
             </motion.button>
             

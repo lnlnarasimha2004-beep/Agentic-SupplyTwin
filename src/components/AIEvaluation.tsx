@@ -1,5 +1,6 @@
-import { Sparkles, ArrowRight, Download, CheckCircle2 } from "lucide-react";
+import { Sparkles, ArrowRight, Download, CheckCircle2, ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import { toast } from "sonner";
 
@@ -24,8 +25,13 @@ const buildExplanation = (result: NonNullable<ReturnType<typeof useAppContext>["
   return pieces.join(" ");
 };
 
-export default function AIEvaluation() {
+interface AIEvaluationProps {
+  variant?: "footer" | "embedded";
+}
+
+export default function AIEvaluation({ variant = "footer" }: AIEvaluationProps) {
   const { simulationStatus, decisionResult, scenarioId, weights } = useAppContext();
+  const [logOpen, setLogOpen] = useState(false);
   const explanation = decisionResult ? buildExplanation(decisionResult) : "";
 
   const handleExport = () => {
@@ -81,6 +87,92 @@ export default function AIEvaluation() {
     });
   };
 
+  if (variant === "embedded") {
+    return (
+      <div className="space-y-4">
+        {/* AI Reasoning Card */}
+        <div className="glass rounded-2xl p-5 border border-white/10 relative overflow-hidden group">
+          <div className="flex items-start gap-3.5 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-brand-blue/10 flex items-center justify-center border border-brand-blue/20 shrink-0">
+              <Sparkles className="w-5 h-5 text-brand-blue" />
+            </div>
+            <div className="min-w-0 flex-grow">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-brand-blue">
+                  AI Autonomous Reasoning
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-gray-400">
+                  Margin: {decisionResult ? pct(decisionResult.decisionMargin.gap) : "0.0%"}
+                </span>
+              </div>
+              <p className="text-gray-300 leading-relaxed text-xs italic">
+                {simulationStatus === "completed" ? (
+                  explanation || "Decision finalized."
+                ) : simulationStatus === "running" ? (
+                  <>Scoring feasible routes with logistics, procurement, finance, and risk agents...</>
+                ) : (
+                  <>Standing by for simulation parameters.</>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 w-full pt-3 border-t border-white/5">
+            <button
+              onClick={handleExport}
+              disabled={simulationStatus !== "completed"}
+              className="w-full h-11 min-h-[44px] bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed border border-white/10 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              Export Report <Download className="w-4 h-4" />
+            </button>
+            <button
+              onClick={handleApprove}
+              disabled={simulationStatus !== "completed" || !decisionResult?.disrupted}
+              className="w-full h-11 min-h-[44px] bg-brand-blue hover:bg-blue-500 disabled:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-98 transition-all shadow-lg shadow-brand-blue/20 cursor-pointer"
+            >
+              Approve Strategy <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Simulation Log Collapsible Section */}
+        <div className="glass rounded-2xl border border-white/10 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setLogOpen(!logOpen)}
+            className="w-full min-h-[44px] px-4 py-3 flex items-center justify-between text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+                Simulation Log
+              </span>
+              <div className="flex items-center gap-1.5 ml-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                <span className="text-[10px] font-mono text-white/40 italic uppercase">
+                  Engine Feed
+                </span>
+              </div>
+            </div>
+            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${logOpen ? "rotate-180" : ""}`} />
+          </button>
+          {logOpen && (
+            <div className="p-4 pt-1 border-t border-white/5 font-mono text-xs space-y-2 opacity-80 max-h-48 overflow-y-auto custom-scrollbar">
+              {decisionResult?.log.length ? (
+                decisionResult.log.map((entry) => (
+                  <p key={entry} className="text-blue-400/80">{">"} {entry}</p>
+                ))
+              ) : (
+                <p className={simulationStatus === "running" ? "text-brand-blue animate-pulse" : "animate-pulse text-gray-500"}>
+                  {simulationStatus === "running" ? "> Running decision engine..." : "> Awaiting input..."}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <footer
       id="ai-evaluation"
@@ -90,7 +182,7 @@ export default function AIEvaluation() {
         <motion.div
           animate={{ y: ["-100%", "300%"] }}
           transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
-          className="absolute left-0 right-0 h-[2px] bg-brand-blue/30 blur-sm pointer-events-none"
+          className="hidden sm:block absolute left-0 right-0 h-[2px] bg-brand-blue/30 blur-sm pointer-events-none"
         />
 
         <div className="w-12 h-12 rounded-xl bg-brand-blue/10 flex items-center justify-center border border-brand-blue/20 shrink-0">
@@ -99,10 +191,10 @@ export default function AIEvaluation() {
 
         <div className="flex-grow min-w-0">
           <div className="flex items-center gap-2 mb-1.5">
-            <h2 className="text-[10px] font-bold uppercase tracking-widest text-brand-blue">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-brand-blue">
               AI Autonomous Reasoning
             </h2>
-            <span className="px-1.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[8px] font-mono text-gray-500">
+            <span className="px-1.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-gray-500">
               Decision margin: {decisionResult ? pct(decisionResult.decisionMargin.gap) : "0.0%"}
             </span>
           </div>
@@ -121,33 +213,33 @@ export default function AIEvaluation() {
           <button
             onClick={handleExport}
             disabled={simulationStatus !== "completed"}
-            className="px-3 h-9 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed border border-white/10 rounded-xl text-[10px] font-bold flex items-center gap-2 transition-all group/btn"
+            className="px-3 h-10 min-h-[40px] bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 transition-all group/btn cursor-pointer"
           >
-            Export <Download className="w-3 h-3 group-hover/btn:translate-y-0.5 transition-transform" />
+            Export <Download className="w-3.5 h-3.5 group-hover/btn:translate-y-0.5 transition-transform" />
           </button>
           <button
             onClick={handleApprove}
             disabled={simulationStatus !== "completed" || !decisionResult?.disrupted}
-            className="px-4 h-9 bg-brand-blue hover:bg-blue-500 disabled:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded-xl text-[10px] font-bold flex items-center gap-2 hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-brand-blue/20"
+            className="px-4 h-10 min-h-[40px] bg-brand-blue hover:bg-blue-500 disabled:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold flex items-center gap-2 hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-brand-blue/20 cursor-pointer"
           >
-            Approve Strategy <ArrowRight className="w-3 h-3" />
+            Approve Strategy <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="w-[380px] glass rounded-3xl p-5 flex flex-col justify-center border-dashed border-white/10 bg-transparent">
+      <div className="w-[380px] glass rounded-3xl p-5 flex flex-col justify-center border-dashed border-white/10 bg-transparent shrink-0">
         <div className="flex items-center justify-between mb-4">
-          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
+          <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
             Simulation Log
           </span>
           <div className="flex items-center gap-1.5">
-            <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-[9px] font-mono text-white/40 italic uppercase tracking-tighter">
+            <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+            <span className="text-[10px] font-mono text-white/40 italic uppercase tracking-tighter">
               Engine Feed
             </span>
           </div>
         </div>
-        <div className="font-mono text-[10px] space-y-2 opacity-70 max-h-28 overflow-y-auto custom-scrollbar pr-1">
+        <div className="font-mono text-xs space-y-2 opacity-70 max-h-28 overflow-y-auto custom-scrollbar pr-1">
           {decisionResult?.log.length ? (
             decisionResult.log.map((entry) => (
               <p key={entry} className="text-blue-400/80">{">"} {entry}</p>

@@ -10,11 +10,40 @@
   --color-app-bg: #0a0a0c;
   --color-panel-bg: rgba(20, 20, 23, 0.85);
   --color-panel-border: rgba(255, 255, 255, 0.08);
+
+  --breakpoint-desktop: 1200px;
 }
 
 @layer base {
-  body {
+  html, body {
     @apply bg-app-bg text-gray-100 font-sans antialiased;
+    overflow-x: hidden;
+    min-height: 100dvh;
+  }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

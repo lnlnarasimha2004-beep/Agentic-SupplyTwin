@@ -19,6 +19,13 @@ export type ValidationResult = {
   errors: string[];
 };
 
+export type ValidationIssue = {
+  level: "error" | "warning";
+  file: DatasetName;
+  rowNumber?: number;
+  message: string;
+};
+
 type DatasetName = "locations" | "routes" | "disruption_scenarios";
 
 type NumberRule = {
@@ -204,15 +211,237 @@ const validateScenarioTargets = (
   return errors;
 };
 
+const issueText = (issue: ValidationIssue) => {
+  const row = issue.rowNumber ? ` row ${issue.rowNumber}` : "";
+  return `${issue.file}${row}: ${issue.message}`;
+};
+
+export function validateSupplyChainDataDetailed(
+  data: SupplyChainData,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const nodeIds = new Set<string>();
+  const routeIds = new Set<string>();
+  const scenarioIds = new Set<string>();
+
+  data.locations.forEach((location, index) => {
+    const rowNumber = index + 2;
+    if (!location.id) {
+      issues.push({ level: "error", file: "locations", rowNumber, message: "missing id" });
+    } else if (nodeIds.has(location.id)) {
+      issues.push({
+        level: "error",
+        file: "locations",
+        rowNumber,
+        message: `duplicate id ${location.id}`,
+      });
+    } else {
+      nodeIds.add(location.id);
+    }
+
+    if (!location.name) {
+      issues.push({ level: "error", file: "locations", rowNumber, message: "missing name" });
+    }
+    if (!location.type) {
+      issues.push({ level: "error", file: "locations", rowNumber, message: "missing type" });
+    }
+
+    if (!Number.isFinite(location.lat) || !Number.isFinite(location.lng)) {
+      issues.push({
+        level: "warning",
+        file: "locations",
+        rowNumber,
+        message: "missing coordinates; map view will not show this node by latitude/longitude",
+      });
+    } else {
+      if (location.lat < -90 || location.lat > 90) {
+        issues.push({
+          level: "error",
+          file: "locations",
+          rowNumber,
+          message: "lat out of range",
+        });
+      }
+      if (location.lng < -180 || location.lng > 180) {
+        issues.push({
+          level: "error",
+          file: "locations",
+          rowNumber,
+          message: "lng out of range",
+        });
+      }
+    }
+
+    if (!Number.isFinite(location.capacity_per_week) || location.capacity_per_week < 0) {
+      issues.push({
+        level: "error",
+        file: "locations",
+        rowNumber,
+        message: "capacity_per_week must be 0 or greater",
+      });
+    }
+    if (
+      !Number.isFinite(location.reliability) ||
+      location.reliability < 0 ||
+      location.reliability > 1
+    ) {
+      issues.push({
+        level: "error",
+        file: "locations",
+        rowNumber,
+        message: "reliability must be between 0 and 1",
+      });
+    }
+  });
+
+  data.routes.forEach((route, index) => {
+    const rowNumber = index + 2;
+    if (!route.route_id) {
+      issues.push({ level: "error", file: "routes", rowNumber, message: "missing route_id" });
+    } else if (routeIds.has(route.route_id)) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: `duplicate route_id ${route.route_id}`,
+      });
+    } else {
+      routeIds.add(route.route_id);
+    }
+
+    if (!nodeIds.has(route.from_id)) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: `unknown node ${route.from_id}`,
+      });
+    }
+    if (!nodeIds.has(route.to_id)) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: `unknown node ${route.to_id}`,
+      });
+    }
+    if (!Number.isFinite(route.distance_km) || route.distance_km < 0) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: "distance_km must be 0 or greater",
+      });
+    }
+    if (!Number.isFinite(route.cost_usd_per_batch) || route.cost_usd_per_batch < 0) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: "cost_usd_per_batch must be 0 or greater",
+      });
+    }
+    if (!Number.isFinite(route.transit_days) || route.transit_days < 0) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: "transit_days must be 0 or greater",
+      });
+    }
+    if (!Number.isFinite(route.risk_score) || route.risk_score < 0 || route.risk_score > 1) {
+      issues.push({
+        level: "error",
+        file: "routes",
+        rowNumber,
+        message: "risk_score must be between 0 and 1",
+      });
+    }
+  });
+
+  const routeEdges = new Set(
+    data.routes.map((route) => `${route.from_id}>${route.to_id}`),
+  );
+  const routeModes = new Set(data.routes.map((route) => route.mode));
+
+  data.disruptionScenarios.forEach((scenario, index) => {
+    const rowNumber = index + 2;
+    if (!scenario.scenario_id) {
+      issues.push({
+        level: "error",
+        file: "disruption_scenarios",
+        rowNumber,
+        message: "missing scenario_id",
+      });
+    } else if (scenarioIds.has(scenario.scenario_id)) {
+      issues.push({
+        level: "error",
+        file: "disruption_scenarios",
+        rowNumber,
+        message: `duplicate scenario_id ${scenario.scenario_id}`,
+      });
+    } else {
+      scenarioIds.add(scenario.scenario_id);
+    }
+
+    const targets = scenario.target
+      .split(";")
+      .map((target) => target.trim())
+      .filter(Boolean);
+
+    if (scenario.target_kind === "node") {
+      for (const target of targets) {
+        if (!nodeIds.has(target)) {
+          issues.push({
+            level: "error",
+            file: "disruption_scenarios",
+            rowNumber,
+            message: `unknown node ${target}`,
+          });
+        }
+      }
+    }
+    if (scenario.target_kind === "edge") {
+      for (const target of targets) {
+        if (!routeEdges.has(target)) {
+          issues.push({
+            level: "error",
+            file: "disruption_scenarios",
+            rowNumber,
+            message: `unknown edge ${target}`,
+          });
+        }
+      }
+    }
+    if (scenario.target_kind === "mode") {
+      for (const target of targets) {
+        if (!routeModes.has(target)) {
+          issues.push({
+            level: "error",
+            file: "disruption_scenarios",
+            rowNumber,
+            message: `unknown mode ${target}`,
+          });
+        }
+      }
+    }
+  });
+
+  return issues;
+}
+
 export function validateSupplyChainData(data: SupplyChainData): string[] {
-  const errors: string[] = [];
+  const errors = validateSupplyChainDataDetailed(data)
+    .filter((issue) => issue.level === "error")
+    .map(issueText);
+  const legacyErrors: string[] = [];
   const nodeIds = new Set(data.locations.map((location) => location.id));
   const routeEdges = new Set(
     data.routes.map((route) => `${route.from_id}>${route.to_id}`),
   );
   const routeModes = new Set(data.routes.map((route) => route.mode));
 
-  errors.push(
+  legacyErrors.push(
     ...validateDuplicateIds<LocationNode>(
       "locations",
       data.locations,
@@ -240,7 +469,7 @@ export function validateSupplyChainData(data: SupplyChainData): string[] {
     ),
   );
 
-  return errors;
+  return [...new Set([...errors, ...legacyErrors])];
 }
 
 export function validateSupplyChainCsv({

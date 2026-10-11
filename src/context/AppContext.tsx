@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, ReactNode } from "react";
 import { Node, Edge } from "reactflow";
 import { initialNodes, initialEdges } from "../components/DigitalTwin";
+import type { SupplyChainData } from "../types/supply";
+import { toGraph } from "../lib/toGraph";
 
 interface AgentResults {
   route: string;
@@ -15,6 +17,8 @@ interface GraphData {
   edges: Edge[];
 }
 
+type DataSource = "demo" | "upload" | null;
+
 type DisruptionType =
   | "none"
   | "route_block"
@@ -26,6 +30,8 @@ type DisruptionType =
   | string; // Allow specific IDs like block_F1_W1
 
 interface AppState {
+  supplyData: SupplyChainData | null;
+  dataSource: DataSource;
   selectedDisruption: DisruptionType;
   simulationStatus: "idle" | "running" | "completed";
   agentResults: AgentResults | null;
@@ -35,6 +41,8 @@ interface AppState {
   setSelectedDisruption: (disruption: DisruptionType) => void;
   runSimulation: () => void;
   resetSimulation: () => void;
+  loadSupplyData: (data: SupplyChainData, source: Exclude<DataSource, null>) => void;
+  clearData: () => void;
   setOriginalGraph: (data: GraphData | null) => void;
   setModifiedGraph: (data: GraphData | null) => void;
 }
@@ -42,6 +50,8 @@ interface AppState {
 const AppContext = createContext<AppState | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const [supplyData, setSupplyData] = useState<SupplyChainData | null>(null);
+  const [dataSource, setDataSource] = useState<DataSource>(null);
   const [selectedDisruption, setSelectedDisruption] = useState<DisruptionType>("none");
   const [simulationStatus, setSimulationStatus] = useState<
     "idle" | "running" | "completed"
@@ -292,9 +302,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDisruptedElement(null);
   };
 
+  const loadSupplyData = (
+    data: SupplyChainData,
+    source: Exclude<DataSource, null>,
+  ) => {
+    const graph = toGraph(data);
+    setSupplyData(data);
+    setDataSource(source);
+    setSelectedDisruption("none");
+    setSimulationStatus("idle");
+    setAgentResults(null);
+    setDisruptedElement(null);
+    setOriginalGraph(graph);
+    setModifiedGraph(graph);
+  };
+
+  const clearData = () => {
+    setSupplyData(null);
+    setDataSource(null);
+    setSelectedDisruption("none");
+    setSimulationStatus("idle");
+    setAgentResults(null);
+    setDisruptedElement(null);
+    setOriginalGraph(null);
+    setModifiedGraph(null);
+  };
+
   return (
     <AppContext.Provider
       value={{
+        supplyData,
+        dataSource,
         selectedDisruption,
         simulationStatus,
         agentResults,
@@ -304,6 +342,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSelectedDisruption,
         runSimulation,
         resetSimulation,
+        loadSupplyData,
+        clearData,
         setOriginalGraph,
         setModifiedGraph,
       }}

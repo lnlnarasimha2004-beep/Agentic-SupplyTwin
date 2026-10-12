@@ -1,156 +1,142 @@
-import React, { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { MapPin, Sliders, BarChart3, Route as RouteIcon, Settings2 } from "lucide-react";
-import { toast } from "sonner";
-import Sidebar from "../components/Sidebar";
-import DigitalTwin from "../components/DigitalTwin";
-import InsightsPanel from "../components/InsightsPanel";
-import AIEvaluation from "../components/AIEvaluation";
-import RouteMatrix from "../components/RouteMatrix";
-import { SegmentedControl, type SegmentedOption } from "../components/ui";
+import React, { useState, useEffect, useMemo } from "react";
+import { Check, Sparkles, Sliders, CheckCircle2, ArrowRight } from "lucide-react";
+import { PageHeader } from "../components/ui";
+import ConfigureStage from "../components/studio/ConfigureStage";
+import EvaluateStage from "../components/studio/EvaluateStage";
+import ResultsStage from "../components/studio/ResultsStage";
 import { useAppContext } from "../context/AppContext";
 
-type MobileTab = "map" | "controls" | "insights" | "routes";
+type StudioStage = "configure" | "evaluate" | "results";
 
 export default function SimulationPage() {
-  const { supplyData, simulationStatus } = useAppContext();
-  const [activeTab, setActiveTab] = useState<MobileTab>("map");
-  const [hasUnreadInsights, setHasUnreadInsights] = useState(false);
-  const [isTabletDrawerOpen, setIsTabletDrawerOpen] = useState(false);
-  const prevStatusRef = useRef(simulationStatus);
+  const { simulationStatus, decisionResult, runSimulation } = useAppContext();
+  const [stageOverride, setStageOverride] = useState<"configure" | null>(null);
 
-  useEffect(() => {
-    if (prevStatusRef.current === "running" && simulationStatus === "completed") {
-      toast.success("Simulation complete! Results ready in Insights.");
-      if (activeTab !== "insights") {
-        setHasUnreadInsights(true);
-      }
+  // Derive stage from state
+  const currentStage: StudioStage = useMemo(() => {
+    if (simulationStatus === "running") {
+      return "evaluate";
     }
-    prevStatusRef.current = simulationStatus;
-  }, [simulationStatus, activeTab]);
+    if (stageOverride === "configure") {
+      return "configure";
+    }
+    if (decisionResult !== null && simulationStatus === "completed") {
+      return "results";
+    }
+    return "configure";
+  }, [simulationStatus, decisionResult, stageOverride]);
 
-  const mobileTabOptions: SegmentedOption<MobileTab>[] = [
-    { id: "map", label: "Map", icon: <MapPin className="w-3.5 h-3.5" /> },
-    { id: "controls", label: "Controls", icon: <Sliders className="w-3.5 h-3.5" /> },
-    {
-      id: "insights",
-      label: "Insights",
-      icon: <BarChart3 className="w-3.5 h-3.5" />,
-      badge: hasUnreadInsights ? (
-        <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse ml-0.5" />
-      ) : undefined,
-    },
-    { id: "routes", label: "Routes", icon: <RouteIcon className="w-3.5 h-3.5" /> },
+  // Reset stage override when a new simulation starts running
+  useEffect(() => {
+    if (simulationStatus === "running") {
+      setStageOverride(null);
+    }
+  }, [simulationStatus]);
+
+  const handleRun = () => {
+    setStageOverride(null);
+    runSimulation();
+  };
+
+  const steps = [
+    { id: "configure", step: 1, label: "Configure" },
+    { id: "evaluate", step: 2, label: "Evaluate" },
+    { id: "results", step: 3, label: "Results" },
   ];
 
   return (
     <div className="space-y-6">
-      {/* MOBILE VIEW (< 768px): Segmented control at top of page, no second bottom bar! */}
-      <div className="md:hidden space-y-4">
-        {/* Segmented Control directly under top bar */}
-        <div className="sticky top-16 z-20 pt-1 pb-2 bg-app-bg/90 backdrop-blur-md">
-          <SegmentedControl<MobileTab>
-            value={activeTab}
-            onChange={(tab) => {
-              setActiveTab(tab);
-              if (tab === "insights") setHasUnreadInsights(false);
-            }}
-            options={mobileTabOptions}
-            className="w-full flex justify-between"
-          />
-        </div>
-
-        {/* Selected tab content */}
-        <div>
-          {activeTab === "map" && (
-            <div className="min-h-[500px] h-[65vh] rounded-2xl overflow-hidden glass border border-white/10 relative">
-              <DigitalTwin activeTab="map" />
-            </div>
-          )}
-          {activeTab === "controls" && (
-            <div className="rounded-2xl glass border border-white/10 p-2">
-              <Sidebar isMobileTab={true} />
-            </div>
-          )}
-          {activeTab === "insights" && (
-            <div className="rounded-2xl glass border border-white/10 p-2">
-              <InsightsPanel isMobileTab={true} />
-            </div>
-          )}
-          {activeTab === "routes" && (
-            <div className="rounded-2xl glass border border-white/10 p-2">
-              <RouteMatrix
-                isMobileTab={true}
-                onSelectCandidate={() => setActiveTab("map")}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* TABLET & DESKTOP (>= 768px) */}
-      <div className="hidden md:block space-y-6">
-        {/* Tablet Controls Trigger Button (768px - 1199px) */}
-        <div className="desktop:hidden flex justify-start">
-          <button
-            type="button"
-            onClick={() => setIsTabletDrawerOpen(true)}
-            className="h-10 px-4 rounded-xl glass border border-white/10 hover:border-brand-blue/50 text-xs font-bold text-white flex items-center gap-2 shadow-xl hover:bg-white/5 transition-all cursor-pointer"
+      {/* Page Header with Stage Stepper */}
+      <PageHeader
+        title="Simulation Studio"
+        subtitle="Guided multi-agent disruption simulation, Pareto route optimization, and decision governance."
+        breadcrumbs={[
+          { label: "Dashboard", href: "/app" },
+          { label: "Simulate" },
+        ]}
+        actions={
+          <div
+            role="navigation"
+            aria-label="Simulation Studio Stages"
+            className="flex items-center gap-1 sm:gap-2 p-1 rounded-2xl glass border border-white/10"
           >
-            <Settings2 className="w-4 h-4 text-brand-blue" />
-            <span>Open Scenario Controls</span>
-          </button>
-        </div>
+            {steps.map((st, idx) => {
+              const isCurrent = currentStage === st.id;
+              const isCompleted =
+                (st.id === "configure" && currentStage !== "configure") ||
+                (st.id === "evaluate" && currentStage === "results");
 
-        {/* Tablet Slide-over Drawer (768px - 1199px) */}
-        <AnimatePresence>
-          {isTabletDrawerOpen && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setIsTabletDrawerOpen(false)}
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 desktop:hidden"
-              />
-              <motion.div
-                initial={{ x: "-100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: "-100%" }}
-                transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                className="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] z-50 glass bg-neutral-950/95 desktop:hidden overflow-y-auto"
-              >
-                <Sidebar onClose={() => setIsTabletDrawerOpen(false)} />
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
+              const isClickable =
+                (st.id === "configure" && currentStage === "results") ||
+                (st.id === "results" && currentStage === "configure" && decisionResult !== null);
 
-        {/* Main Tri-Panel Grid */}
-        <div className="flex flex-col desktop:flex-row gap-6">
-          {/* Desktop Left Sidebar (>= 1200px) */}
-          <div className="hidden desktop:block w-[300px] shrink-0">
-            <Sidebar />
+              return (
+                <React.Fragment key={st.id}>
+                  {idx > 0 && (
+                    <div
+                      className={`h-[1px] w-3 sm:w-6 ${
+                        isCompleted ? "bg-green-500/40" : "bg-white/10"
+                      }`}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    disabled={!isClickable}
+                    onClick={() => {
+                      if (st.id === "configure") setStageOverride("configure");
+                      if (st.id === "results") setStageOverride(null);
+                    }}
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                      isCurrent
+                        ? "bg-brand-blue/20 text-white border border-brand-blue/50 shadow-sm shadow-brand-blue/20 ring-1 ring-brand-blue/30"
+                        : isCompleted
+                        ? "bg-green-500/10 text-green-400 border border-green-500/20"
+                        : "bg-white/[0.02] text-gray-400 border border-white/5 opacity-70"
+                    } ${isClickable ? "cursor-pointer hover:text-white hover:border-white/20" : "cursor-default"}`}
+                  >
+                    <span
+                      className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[10px] sm:text-[11px] font-mono font-bold ${
+                        isCurrent
+                          ? "bg-brand-blue text-white"
+                          : isCompleted
+                          ? "bg-green-500/20 text-green-300"
+                          : "bg-white/10 text-gray-400"
+                      }`}
+                    >
+                      {isCompleted ? <Check className="w-3 h-3 stroke-[3]" /> : st.step}
+                    </span>
+                    <span className="hidden xs:inline sm:inline">{st.label}</span>
+                  </button>
+                </React.Fragment>
+              );
+            })}
           </div>
+        }
+      />
 
-          {/* Center Column: Digital Twin & Route Matrix */}
-          <div className="flex-1 min-w-0 space-y-6 flex flex-col">
-            <div className="min-h-[500px] h-[580px] rounded-2xl overflow-hidden glass border border-white/10 relative">
-              <DigitalTwin activeTab="map" />
-            </div>
-            <RouteMatrix />
-          </div>
+      {/* Render Active Stage */}
+      {currentStage === "configure" && (
+        <ConfigureStage
+          onRunSimulation={handleRun}
+          hasPreviousResults={decisionResult !== null}
+          onViewLastResults={() => setStageOverride(null)}
+        />
+      )}
 
-          {/* Right Column: Insights Panel */}
-          <div className="w-full desktop:w-[360px] shrink-0">
-            <InsightsPanel />
-          </div>
-        </div>
+      {currentStage === "evaluate" && (
+        <EvaluateStage
+          decisionResult={decisionResult}
+          simulationStatus={simulationStatus}
+          onComplete={() => setStageOverride(null)}
+        />
+      )}
 
-        {/* Bottom AI Autonomous Reasoning Footer */}
-        <AIEvaluation />
-      </div>
+      {currentStage === "results" && decisionResult && (
+        <ResultsStage
+          result={decisionResult}
+          onNewSimulation={() => setStageOverride("configure")}
+        />
+      )}
     </div>
   );
 }
-

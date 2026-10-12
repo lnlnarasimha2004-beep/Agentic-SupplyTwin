@@ -11,11 +11,17 @@ Route Map:
 - `/app`: Authenticated shell (`AppShell`) with child pages:
   - `/app`: Command Center (high-level network KPIs and live monitoring).
   - `/app/map`: Dedicated full-viewport Network Map.
-  - `/app/simulate`: Simulation Studio (disruption scenario controls, digital twin, route matrix, insights, and AI evaluation).
+  - `/app/simulate`: Simulation Studio (guided 3-stage studio: Configure, Evaluate, Results Overview).
   - `/app/decisions`: Decisions & Governance (formal decision records, approvals, action plans).
   - `/app/data`: Data Hub (dataset summary, facility and route `DataTable` explorers).
   - `/app/audit`: Audit & Security (tamper-evident activity logs, CSV exports).
   - `/app/settings`: Settings (operator profile, active session, data clearance).
+
+Studio Structure (`src/components/studio/`):
+- `ConfigureStage.tsx`: 12-col responsive configuration (scenario card grid with category filter chips, custom incident trigger, impact analysis, searchable destination retailer list, normalized weight sliders with presets, and sticky mobile run button).
+- `EvaluateStage.tsx`: Orchestrated multi-agent progression cards (Logistics, Procurement, Finance, Risk, Coordinator) with live engine feed and skeleton loaders.
+- `ResultsStage.tsx`: Post-simulation overview (verdict headline, 6 KPI tiles, baseline comparison, compact map card, rule-based explanation, and governance action bar).
+- `RouteJourney.tsx`: Multi-leg path visualizer (horizontal desktop chain, vertical mobile stack, node chips, mode connectors with costs/transit days, and detour highlighting).
 
 App Shell Structure (`src/components/shell/`):
 - `AppShell.tsx`: Outer layout container.
@@ -48,4 +54,4 @@ Rules:
 - Before finishing any task run: `npm run lint`, `npm run build`, `npm run check:data`, `npm run check:engine`, `npm run check:workflow`.
 - Map tiles need VITE_CARTO_API_KEY in .env.local (never commit it).
 
-Roadmap: Phase 0-3 done (types/parser, upload onboarding, decision engine, map). Phase 4 done (mobile layout & tablet drawer). Phase 5 done (disruption workflow + roles + audit log + action plan). UI-A done (multi-page application shell, routing, component kit, Data Hub). UI-B done (real Command Center with 5 KPI tiles, compact preview, active alerts, quick runs; dedicated Network Map with full-bleed viewport, layers/filters, inspection Drawer, result strip). Next: Phase 6 secure backend + opt-in anonymised AI explanations, Phase 7 deploy.
+Roadmap: Phase 0-3 done (types/parser, upload onboarding, decision engine, map). Phase 4 done (mobile layout & tablet drawer). Phase 5 done (disruption workflow + roles + audit log + action plan). UI-A done (multi-page application shell, routing, component kit, Data Hub). UI-B done (real Command Center with 5 KPI tiles, compact preview, active alerts, quick runs; dedicated Network Map with full-bleed viewport, layers/filters, inspection Drawer, result strip). UI-C1 done (Simulation Studio guided workflow: Configure, Evaluate, Results Overview, RouteJourney). Next: UI-C2 Results full tabs (Routes Matrix, Network Impact, Financials, Audit Log), Phase 6 secure backend + opt-in anonymised AI explanations, Phase 7 deploy.

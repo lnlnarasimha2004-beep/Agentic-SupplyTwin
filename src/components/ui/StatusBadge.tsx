@@ -3,6 +3,7 @@ import React, { type ReactNode } from "react";
 export type StatusTone = "success" | "info" | "warning" | "danger" | "neutral" | "accent";
 
 interface StatusBadgeProps {
+  key?: React.Key;
   children: ReactNode;
   tone?: StatusTone;
   icon?: ReactNode;

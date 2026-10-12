@@ -1,23 +1,20 @@
 import type { AgentContext, AgentScore, CandidatePath } from "../types";
 
-const normalizeLowIsGood = (value: number, values: number[]) => {
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  if (max === min) return 1;
-  return (max - value) / (max - min);
-};
-
 export function scoreFinanceAgent(
   candidate: CandidatePath,
   context: AgentContext,
 ): AgentScore {
-  const score = normalizeLowIsGood(
-    candidate.metrics.totalCost,
-    context.allCandidates.map((path) => path.metrics.totalCost),
-  );
+  const refCost =
+    context.references?.refCost ??
+    (context.allCandidates.length > 0
+      ? Math.min(...context.allCandidates.map((path) => path.metrics.totalCost))
+      : candidate.metrics.totalCost);
+
+  const pathCost = candidate.metrics.totalCost;
+  const score = pathCost > 0 ? Math.min(1, refCost / pathCost) : 1;
 
   return {
     score,
-    rationale: `Total cost $${candidate.metrics.totalCost.toFixed(0)}`,
+    rationale: `Total cost $${pathCost.toFixed(0)} (score ${(score * 100).toFixed(1)}% relative to undisrupted best route $${refCost.toFixed(0)})`,
   };
 }

@@ -40,7 +40,7 @@ const record1 = createDecisionRecord({
   scenarioName: scenario.name,
   scenarioDescription: scenario.description,
   destinationId,
-  destinationName: "R1 - Austin Hub",
+  destinationName: `${destinationId} - ${data.locations.find((l) => l.id === destinationId)?.name ?? destinationId}`,
   weights,
   decisionResult,
   networkImpactResult: networkImpact,
@@ -108,7 +108,7 @@ const record2 = createDecisionRecord({
   scenarioName: scenario.name,
   scenarioDescription: scenario.description,
   destinationId,
-  destinationName: "R1 - Austin Hub",
+  destinationName: `${destinationId} - ${data.locations.find((l) => l.id === destinationId)?.name ?? destinationId}`,
   weights,
   decisionResult,
   networkImpactResult: networkImpact,
@@ -227,7 +227,7 @@ check("networkComposition categorizes route modes", comp.routesByMode["sea"] > 0
 check("availabilityStatusTone >= 95 is success", availabilityStatusTone(98) === "success");
 check("availabilityStatusTone 85 is warning", availabilityStatusTone(85) === "warning");
 check("availabilityStatusTone 70 is danger", availabilityStatusTone(70) === "danger");
-check("facilitiesStatusTone unrun is neutral", facilitiesStatusTone(24, 24, false) === "neutral");
+check("facilitiesStatusTone unrun is neutral", facilitiesStatusTone(data.locations.length, data.locations.length, false) === "neutral");
 check("retailersRiskStatusTone null is neutral", retailersRiskStatusTone(null) === "neutral");
 check("exposureStatusTone null is neutral", exposureStatusTone(null) === "neutral");
 

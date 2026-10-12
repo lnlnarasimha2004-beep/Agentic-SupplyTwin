@@ -1,9 +1,9 @@
 scenario_id,name,category,target_kind,target,effect,cost_multiplier,added_days,description
-D01,Cyclone hits Chennai Port,weather,node,P1,offline,1.0,0,Cyclone landfall near Chennai closes the port for several days; inbound sea cargo must divert to JNPT or Mundra.
-D02,Taiwan Strait tension halts Hsinchu chipset exports,geopolitical,node,S2,offline,1.0,0,"Chipset supplier S2 cannot ship; alternate chipset sourcing is not modelled, so routes using S2 are dropped."
+D01,Cyclone hits Chennai Port,weather,node,P1,offline,1.0,0,"Cyclone landfall near Chennai closes the port for several days; southern imports must divert to JNPT, Mundra or air."
+D02,Taiwan Strait tension halts Hsinchu chipset exports,geopolitical,node,S2,offline,1.0,0,Chipset supplier S2 cannot ship; volume must shift to the remaining suppliers.
 D03,Shenzhen port congestion,port_congestion,edge,S1>P1;S1>P2;S1>P3,degrade,1.6,6,Container backlog at Shenzhen raises freight rates and adds waiting days on all S1 sea lanes.
-D04,Mumbai monsoon flooding closes Bhiwandi hub,weather,node,W2,offline,1.0,0,Flooding shuts the Bhiwandi warehouse; western India demand must be served from other hubs.
-D05,Nationwide truckers' strike,labor_strike,mode,road,degrade,1.3,2,Road freight capacity falls; rail and air become relatively more attractive.
+D04,Mumbai monsoon flooding closes Bhiwandi hub,weather,node,W2,offline,1.0,0,Flooding shuts the Bhiwandi warehouse; Mumbai demand must be served from other hubs.
+D05,Nationwide truckers' strike,labor_strike,mode,road,degrade,1.3,2,Road freight capacity falls; rail and other options become relatively more attractive.
 D06,Fuel price surge,cost_increase,mode,road;sea,degrade,1.25,0,Diesel and bunker fuel price spike raises road and sea freight cost by 25%.
 D07,Cyber attack on Gurugram hub systems,cyber_attack,node,W3,offline,1.0,0,Warehouse management system at W3 is compromised; hub is offline until restored.
-D08,Sea lane blocked: Shenzhen to Chennai,route_block,edge,S1>P1,offline,1.0,0,Single sea lane becomes unusable; other lanes remain.
+D08,Sea lane blocked: Shenzhen to JNPT,route_block,edge,S1>P2,offline,1.0,0,Single sea lane becomes unusable; other lanes remain.

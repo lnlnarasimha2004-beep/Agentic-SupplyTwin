@@ -18,6 +18,17 @@ console.log(
 );
 console.log(`Validation errors: ${result.errors.length}`);
 
+if (
+  result.data.locations.length !== 23 ||
+  result.data.routes.length !== 48 ||
+  result.data.disruptionScenarios.length !== 8
+) {
+  console.error(
+    `Expected 23 locations, 48 routes, 8 scenarios; got ${result.data.locations.length}, ${result.data.routes.length}, ${result.data.disruptionScenarios.length}`,
+  );
+  process.exitCode = 1;
+}
+
 if (result.errors.length > 0) {
   for (const error of result.errors) {
     console.error(`- ${error}`);

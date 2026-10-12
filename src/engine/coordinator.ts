@@ -8,6 +8,7 @@ import type {
   CandidatePath,
   DecisionWeights,
   RankedCandidate,
+  BaselineReferences,
 } from "./types";
 
 export const DEFAULT_WEIGHTS: DecisionWeights = {
@@ -39,10 +40,31 @@ export function rankCandidates(
   candidates: CandidatePath[],
   weights: DecisionWeights,
   offlineSupplierIds = new Set<string>(),
+  references?: BaselineReferences,
 ): RankedCandidate[] {
+  const effectiveReferences: BaselineReferences = references ?? {
+    refCost:
+      candidates.length > 0
+        ? Math.min(...candidates.map((c) => c.metrics.totalCost))
+        : 0,
+    refDays:
+      candidates.length > 0
+        ? Math.min(...candidates.map((c) => c.metrics.totalDays))
+        : 0,
+    refHops:
+      candidates.length > 0
+        ? Math.min(...candidates.map((c) => c.metrics.hops))
+        : 0,
+    maxCapacity:
+      candidates.length > 0
+        ? Math.max(...candidates.map((c) => c.metrics.supplier.capacity_per_week))
+        : 1,
+  };
+
   const context: AgentContext = {
     allCandidates: candidates,
     offlineSupplierIds,
+    references: effectiveReferences,
   };
 
   return candidates

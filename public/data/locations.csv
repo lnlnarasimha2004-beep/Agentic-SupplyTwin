@@ -2,9 +2,7 @@ id,name,type,city,country,lat,lng,capacity_per_week,reliability
 S1,Shenzhen Display & PCB Works,supplier,Shenzhen,China,22.54,114.06,60,0.93
 S2,Hsinchu Chipset Foundry,supplier,Hsinchu,Taiwan,24.8,120.97,45,0.9
 S3,Cheongju Battery Cells,supplier,Cheongju,South Korea,36.64,127.49,50,0.95
-S4,Pune Precision Plastics,supplier,Pune,India,18.52,73.86,35,0.88
-S5,Bengaluru Cable & Connectors,supplier,Bengaluru,India,12.97,77.59,30,0.91
-S6,Hanoi Camera Modules,supplier,Hanoi,Vietnam,21.03,105.85,40,0.86
+S4,Hanoi Camera Modules,supplier,Hanoi,Vietnam,21.03,105.85,40,0.88
 P1,Chennai Port,port,Chennai,India,13.1,80.3,120,0.9
 P2,JNPT Nhava Sheva Port,port,Navi Mumbai,India,18.95,72.95,150,0.92
 P3,Mundra Port,port,Mundra,India,22.74,69.7,140,0.94
@@ -12,6 +10,7 @@ A1,Bengaluru Air Cargo (BLR),port,Bengaluru,India,13.2,77.71,40,0.96
 F1,Sriperumbudur Assembly Plant,factory,Sriperumbudur,India,12.97,79.94,80,0.95
 F2,Noida Assembly Plant,factory,Noida,India,28.54,77.39,70,0.93
 F3,Hosur Assembly Plant,factory,Hosur,India,12.74,77.83,60,0.94
+F4,Pune Assembly Plant,factory,"Chakan, Pune",India,18.76,73.86,65,0.94
 W1,Bengaluru Distribution Hub,warehouse,Bengaluru,India,13.07,77.54,90,0.96
 W2,Bhiwandi Distribution Hub,warehouse,Bhiwandi,India,19.3,73.06,100,0.94
 W3,Gurugram Distribution Hub,warehouse,Gurugram,India,28.46,77.03,100,0.95

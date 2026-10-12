@@ -99,7 +99,15 @@ export type DecisionResult = {
   weights: DecisionWeights;
 };
 
+export type BaselineReferences = {
+  refCost: number;
+  refDays: number;
+  refHops?: number;
+  maxCapacity?: number;
+};
+
 export type AgentContext = {
   allCandidates: CandidatePath[];
   offlineSupplierIds: Set<string>;
+  references?: BaselineReferences;
 };

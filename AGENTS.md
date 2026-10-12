@@ -33,7 +33,7 @@ Architecture:
 - src/engine/: pure TS decision engine. applyDisruption, enumeratePaths, agents/ (Logistics, Procurement, Finance, Risk), coordinator, runDecision, runNetworkImpact. Deterministic, no Math.random.
 - src/context/: AppContext.tsx (supply data, simulation status, decision result, audit log), AuthContext.tsx (`useAuth()` prototype login)
 - src/components/: reusable domain & UI components
-- public/data/: demo dataset (VoltEdge Electronics, modelled, fictional company). Never import it directly; only the demo button loads it.
+- public/data/: demo dataset v2 (VoltEdge Electronics, modelled, fictional company, 23 locations, 48 routes, 8 scenarios). Never import it directly; only the demo button loads it.
 - scripts/: checkSampleData.ts, checkEngine.ts, checkWorkflow.ts
 
 Rules:

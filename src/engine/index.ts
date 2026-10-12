@@ -2,13 +2,19 @@ import type { DisruptionScenario, SupplyChainData } from "../types/supply";
 import { applyDisruption } from "./applyDisruption";
 import { normalizeWeights, rankCandidates } from "./coordinator";
 import { enumeratePaths } from "./enumeratePaths";
-import type { DecisionResult, DecisionWeights, RankedCandidate } from "./types";
+import type {
+  BaselineReferences,
+  DecisionResult,
+  DecisionWeights,
+  RankedCandidate,
+} from "./types";
 
 type RunDecisionInput = {
   data: SupplyChainData;
   scenario?: DisruptionScenario | null;
   destinationId: string;
   weights?: Partial<DecisionWeights>;
+  baselineReferences?: BaselineReferences;
 };
 
 const logAt = (index: number, message: string) =>
@@ -20,7 +26,7 @@ const effectSummary = (
   scenario: DisruptionScenario | null,
   effects: ReturnType<typeof applyDisruption>["effects"],
 ) => {
-  if (!scenario) return "Applied no disruption";
+  if (!scenario || scenario.scenario_id === "none") return "Applied no disruption";
   const removedNodes = effects.filter((effect) => effect.kind === "removed_node").length;
   const removedRoutes = effects.filter((effect) => effect.kind === "removed_route").length;
   const degradedRoutes = effects.filter((effect) => effect.kind === "degraded_route").length;
@@ -34,7 +40,12 @@ const effectSummary = (
 };
 
 const offlineSupplierIds = (scenario: DisruptionScenario | null) => {
-  if (!scenario || scenario.target_kind !== "node" || scenario.effect !== "offline") {
+  if (
+    !scenario ||
+    scenario.scenario_id === "none" ||
+    scenario.target_kind !== "node" ||
+    scenario.effect !== "offline"
+  ) {
     return new Set<string>();
   }
   return new Set(
@@ -110,13 +121,43 @@ export function runDecision({
   scenario = null,
   destinationId,
   weights: requestedWeights,
+  baselineReferences,
 }: RunDecisionInput): DecisionResult {
   const weights = normalizeWeights(requestedWeights);
   const log: string[] = [];
   let logIndex = 0;
 
   const baselineEnumeration = enumeratePaths(data, destinationId);
-  const baselineRanked = rankCandidates(baselineEnumeration.paths, weights);
+  const references: BaselineReferences = baselineReferences ?? {
+    refCost:
+      baselineEnumeration.paths.length > 0
+        ? Math.min(...baselineEnumeration.paths.map((p) => p.metrics.totalCost))
+        : 0,
+    refDays:
+      baselineEnumeration.paths.length > 0
+        ? Math.min(...baselineEnumeration.paths.map((p) => p.metrics.totalDays))
+        : 0,
+    refHops:
+      baselineEnumeration.paths.length > 0
+        ? Math.min(...baselineEnumeration.paths.map((p) => p.metrics.hops))
+        : 0,
+    maxCapacity:
+      baselineEnumeration.paths.length > 0
+        ? Math.max(
+            ...baselineEnumeration.paths.map(
+              (p) => p.metrics.supplier.capacity_per_week,
+            ),
+          )
+        : 1,
+  };
+
+  const baselineRanked = rankCandidates(
+    baselineEnumeration.paths,
+    weights,
+    new Set<string>(),
+    references,
+  );
+
   log.push(
     logAt(
       logIndex++,
@@ -153,6 +194,7 @@ export function runDecision({
     disruptedEnumeration.paths,
     weights,
     offlineSupplierIds(scenario),
+    references,
   );
   log.push(logAt(logIndex++, `Logistics agent scored ${ranked.length} paths`));
   log.push(logAt(logIndex++, `Procurement agent scored ${ranked.length} paths`));
@@ -215,7 +257,12 @@ export function runDecision({
   };
 }
 
-export type { DecisionResult, DecisionWeights, RankedCandidate } from "./types";
+export type {
+  DecisionResult,
+  DecisionWeights,
+  RankedCandidate,
+  BaselineReferences,
+} from "./types";
 export { applyDisruption } from "./applyDisruption";
 export { enumeratePaths } from "./enumeratePaths";
 export { DEFAULT_WEIGHTS, normalizeWeights, rankCandidates } from "./coordinator";
@@ -227,4 +274,3 @@ export type {
   NetworkImpactResult,
   RunNetworkImpactInput,
 } from "./networkImpact";
-

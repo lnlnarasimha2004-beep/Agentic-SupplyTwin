@@ -13,15 +13,26 @@ export function scoreProcurementAgent(
     };
   }
 
-  const maxCapacity = Math.max(
-    ...context.allCandidates.map((path) => path.metrics.supplier.capacity_per_week),
-    1,
-  );
-  const capacityScore = supplier.capacity_per_week / maxCapacity;
+  const maxCapacity =
+    context.references?.maxCapacity ??
+    (context.allCandidates.length > 0
+      ? Math.max(
+          ...context.allCandidates.map(
+            (path) => path.metrics.supplier.capacity_per_week,
+          ),
+          1,
+        )
+      : supplier.capacity_per_week);
+
+  const capacityScore =
+    maxCapacity > 0
+      ? Math.min(1, supplier.capacity_per_week / maxCapacity)
+      : 1;
   const reliabilityScore = supplier.reliability;
+  const score = reliabilityScore * 0.65 + capacityScore * 0.35;
 
   return {
-    score: reliabilityScore * 0.65 + capacityScore * 0.35,
-    rationale: `Supplier ${supplier.id} reliability ${(supplier.reliability * 100).toFixed(1)}%, capacity ${supplier.capacity_per_week}`,
+    score,
+    rationale: `Supplier ${supplier.id} reliability ${(supplier.reliability * 100).toFixed(1)}%, capacity ${supplier.capacity_per_week} (score: ${(score * 100).toFixed(1)}%)`,
   };
 }

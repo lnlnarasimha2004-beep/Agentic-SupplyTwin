@@ -6,9 +6,10 @@ export function scoreRiskAgent(
 ): AgentScore {
   const lowRiskScore = 1 - candidate.metrics.pathRisk;
   const reliabilityScore = candidate.metrics.pathReliability;
+  const score = lowRiskScore * 0.6 + reliabilityScore * 0.4;
 
   return {
-    score: lowRiskScore * 0.6 + reliabilityScore * 0.4,
-    rationale: `Path risk ${(candidate.metrics.pathRisk * 100).toFixed(1)}%, reliability ${(candidate.metrics.pathReliability * 100).toFixed(1)}%`,
+    score,
+    rationale: `Path risk ${(candidate.metrics.pathRisk * 100).toFixed(1)}%, reliability ${(candidate.metrics.pathReliability * 100).toFixed(1)}% (score: ${(score * 100).toFixed(1)}%)`,
   };
 }

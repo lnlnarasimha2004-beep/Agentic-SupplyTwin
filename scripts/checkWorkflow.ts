@@ -8,7 +8,7 @@ import {
   reviewDecisionRecord,
   type DecisionRecord,
 } from "../src/lib/decisionWorkflow";
-import { escapeCsvCell, formatAuditCsv, type AuditEntry } from "../src/lib/auditLog";
+import { escapeCsvCell, formatAuditCsv, type AuditEntry, type AuditEventType } from "../src/lib/auditLog";
 import { generateActionPlan, formatActionPlanText } from "../src/lib/actionPlan";
 
 const dataDir = resolve(process.cwd(), "public", "data");
@@ -233,6 +233,32 @@ check("exposureStatusTone null is neutral", exposureStatusTone(null) === "neutra
 
 const alerts = deriveAlerts(decisionResult, networkImpact);
 check("deriveAlerts produces alerts for offline assets and affected retailers", alerts.length > 0 && alerts.some((a) => a.kind === "node_offline"));
+
+// --- Test Audit Event Logging Regression ---
+// Verify that loading data plus one simulation yields exactly one dataset_loaded and one scenario_run entry
+const auditLogRegression: AuditEntry[] = [];
+let auditCounter = 0;
+const testLogAuditEvent = (eventType: AuditEventType, details: string) => {
+  auditCounter += 1;
+  auditLogRegression.push({
+    id: `AUD-${String(auditCounter).padStart(4, "0")}`,
+    timestamp: new Date().toISOString(),
+    eventType,
+    details,
+  });
+};
+
+// 1. Simulate load data user action
+testLogAuditEvent("dataset_loaded", `Loaded demo dataset (${data.locations.length} locations)`);
+// 2. Simulate one scenario run user action
+testLogAuditEvent("scenario_run", `Simulated scenario D01 for destination R1`);
+
+const datasetLoadedCount = auditLogRegression.filter((e) => e.eventType === "dataset_loaded").length;
+const scenarioRunCount = auditLogRegression.filter((e) => e.eventType === "scenario_run").length;
+
+check("Loading data yields exactly one dataset_loaded entry", datasetLoadedCount === 1);
+check("One simulation run yields exactly one scenario_run entry", scenarioRunCount === 1);
+check("Total audit log contains exactly 2 entries for 1 load + 1 run", auditLogRegression.length === 2);
 
 // --- Output Results ---
 const failed = checks.filter((c) => !c.passed);

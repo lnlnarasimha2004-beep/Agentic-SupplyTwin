@@ -144,7 +144,7 @@ export default function NetworkMapPage() {
   );
 
   const chosenRouteIds = useMemo(
-    () => new Set(decisionResult?.bestPath.routeIds ?? []),
+    () => new Set(decisionResult?.disrupted?.routes.map((r) => r.route_id) ?? []),
     [decisionResult],
   );
 
@@ -357,11 +357,11 @@ export default function NetworkMapPage() {
             >
               {allScenarios.map((sc) => (
                 <option
-                  key={sc.id}
-                  value={sc.id}
+                  key={sc.scenario_id}
+                  value={sc.scenario_id}
                   className="bg-gray-900 text-white"
                 >
-                  {sc.name} ({sc.id})
+                  {sc.name}{sc.scenario_id ? ` (${sc.scenario_id})` : ""}
                 </option>
               ))}
             </select>
@@ -398,7 +398,7 @@ export default function NetworkMapPage() {
             </span>
             <span>
               <strong className="text-brand-purple font-bold">T:</strong>
-              {(weights.transitTime * 100).toFixed(0)}%
+              {(weights.time * 100).toFixed(0)}%
             </span>
             <span>
               <strong className="text-amber-400 font-bold">R:</strong>
@@ -449,7 +449,10 @@ export default function NetworkMapPage() {
 
           {/* Run Simulation Button */}
           <button
-            onClick={runSimulation}
+            onClick={() => {
+              runSimulation();
+              navigate("/app/simulate");
+            }}
             disabled={isRunning || !supplyData}
             className="px-3.5 py-1.5 rounded-xl bg-brand-blue hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md shadow-brand-blue/20 cursor-pointer"
           >
@@ -733,7 +736,7 @@ export default function NetworkMapPage() {
                 variant={"dots" as any}
                 gap={40}
                 size={1}
-                opacity={0.08}
+                style={{ opacity: 0.08 }}
               />
               <Controls className="opacity-60 hover:opacity-100 transition-opacity" />
             </ReactFlow>
@@ -755,7 +758,7 @@ export default function NetworkMapPage() {
                   {currentDecision?.status ?? "Draft"}
                 </StatusBadge>
                 <span className="text-xs font-bold text-white truncate max-w-[200px] sm:max-w-xs">
-                  {decisionResult.bestPath.pathSummary}
+                  {decisionResult.disrupted?.pathId ?? (decisionResult.feasible ? "Baseline optimal" : "Unreachable")}
                 </span>
               </div>
 
@@ -765,7 +768,7 @@ export default function NetworkMapPage() {
                     Total Cost
                   </span>
                   <span className="text-white font-bold">
-                    ${decisionResult.bestPath.totalCost.toFixed(0)}
+                    ${decisionResult.disrupted ? decisionResult.disrupted.metrics.totalCost.toFixed(0) : "N/A"}
                   </span>
                   {decisionResult.deltaCost !== 0 && (
                     <span
@@ -786,7 +789,7 @@ export default function NetworkMapPage() {
                     Transit Days
                   </span>
                   <span className="text-white font-bold">
-                    {decisionResult.bestPath.totalDays.toFixed(1)}d
+                    {decisionResult.disrupted ? `${decisionResult.disrupted.metrics.totalDays.toFixed(1)}d` : "N/A"}
                   </span>
                   {decisionResult.deltaDays !== 0 && (
                     <span
@@ -807,7 +810,7 @@ export default function NetworkMapPage() {
                     Path Risk
                   </span>
                   <span className="text-amber-400 font-bold">
-                    {(decisionResult.bestPath.riskScore * 100).toFixed(0)}%
+                    {decisionResult.disrupted ? `${(decisionResult.disrupted.metrics.pathRisk * 100).toFixed(0)}%` : "N/A"}
                   </span>
                 </div>
               </div>
@@ -972,7 +975,7 @@ export default function NetworkMapPage() {
                     Baseline Optimal:
                   </span>
                   <span className="font-mono text-gray-200">
-                    {selectedRetailerImpact.baselineBestPath?.pathSummary ??
+                    {selectedRetailerImpact.baselineBestPath?.pathId ??
                       "No path found"}
                   </span>
                 </div>
@@ -982,7 +985,7 @@ export default function NetworkMapPage() {
                     Disrupted Optimal:
                   </span>
                   <span className="font-mono text-brand-blue">
-                    {selectedRetailerImpact.disruptedBestPath?.pathSummary ??
+                    {selectedRetailerImpact.disruptedBestPath?.pathId ??
                       "Unreachable"}
                   </span>
                 </div>

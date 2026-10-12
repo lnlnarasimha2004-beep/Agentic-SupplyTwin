@@ -331,7 +331,7 @@ export default function DigitalTwin({ activeTab }: { activeTab?: string } = {}) 
                 variant={"dots" as any}
                 gap={40}
                 size={1}
-                opacity={0.1}
+                style={{ opacity: 0.1 }}
               />
               <Controls className="opacity-50 hover:opacity-100 transition-opacity" />
             </ReactFlow>

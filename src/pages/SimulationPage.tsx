@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Check, Sparkles, Sliders, CheckCircle2, ArrowRight } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { PageHeader } from "../components/ui";
 import ConfigureStage from "../components/studio/ConfigureStage";
 import EvaluateStage from "../components/studio/EvaluateStage";
@@ -9,6 +10,8 @@ import { useAppContext } from "../context/AppContext";
 type StudioStage = "configure" | "evaluate" | "results";
 
 export default function SimulationPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { simulationStatus, decisionResult, runSimulation } = useAppContext();
   const [stageOverride, setStageOverride] = useState<"configure" | null>(null);
 

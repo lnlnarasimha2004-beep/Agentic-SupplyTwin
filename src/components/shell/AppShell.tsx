@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import SideNav from "./SideNav";
 import TopBar from "./TopBar";
 import MobileTabBar from "./MobileTabBar";
+import { ErrorBoundaryWrapper } from "../ui/ErrorBoundary";
 
 export default function AppShell() {
   const location = useLocation();
@@ -32,7 +33,9 @@ export default function AppShell() {
               : "flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-7xl w-full mx-auto"
           }
         >
-          <Outlet />
+          <ErrorBoundaryWrapper>
+            <Outlet />
+          </ErrorBoundaryWrapper>
         </main>
 
         {/* Mobile Bottom Tab Bar (< 768px) */}

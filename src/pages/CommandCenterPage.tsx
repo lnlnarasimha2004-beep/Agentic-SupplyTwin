@@ -135,6 +135,11 @@ export default function CommandCenterPage() {
   );
 
   // Handlers
+  const handleRun = () => {
+    runSimulation();
+    navigate("/app/simulate");
+  };
+
   const handleAlertClick = (targetId: string) => {
     // If the target is a retailer, update destination
     const isRetailer = retailerLocations.some((r) => r.id === targetId);
@@ -146,6 +151,7 @@ export default function CommandCenterPage() {
 
   const handleRerun = (item: RunHistoryItem) => {
     rerunHistoryItem(item);
+    navigate("/app/simulate");
   };
 
   return (
@@ -164,7 +170,7 @@ export default function CommandCenterPage() {
               <span>Full Network Map</span>
             </Link>
             <button
-              onClick={runSimulation}
+              onClick={handleRun}
               disabled={isRunning || !supplyData}
               className="h-10 px-4 rounded-xl bg-brand-blue hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2 transition-all shadow-lg shadow-brand-blue/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
@@ -246,7 +252,7 @@ export default function CommandCenterPage() {
 
               <div className="pt-1 flex items-center gap-3">
                 <button
-                  onClick={runSimulation}
+                  onClick={handleRun}
                   disabled={isRunning}
                   className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
                 >
@@ -527,7 +533,7 @@ export default function CommandCenterPage() {
                     message="Network operating at baseline. All transit corridors and facility hubs are healthy."
                     action={
                       <button
-                        onClick={runSimulation}
+                        onClick={handleRun}
                         className="px-3.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 transition-colors cursor-pointer"
                       >
                         Simulate Stress Scenario
@@ -610,9 +616,12 @@ export default function CommandCenterPage() {
                   disabled={isRunning}
                   className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-brand-blue cursor-pointer"
                 >
+                  <option value="none" className="bg-gray-900 text-white">
+                    No disruption (Baseline)
+                  </option>
                   {allScenarios.map((sc) => (
-                    <option key={sc.id} value={sc.id} className="bg-gray-900 text-white">
-                      {sc.name} ({sc.id})
+                    <option key={sc.scenario_id} value={sc.scenario_id} className="bg-gray-900 text-white">
+                      {sc.name}{sc.scenario_id ? ` (${sc.scenario_id})` : ""}
                     </option>
                   ))}
                 </select>
@@ -650,7 +659,7 @@ export default function CommandCenterPage() {
                   <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-center">
                     <span className="text-[10px] text-gray-400 block">Transit</span>
                     <span className="text-xs font-bold text-brand-purple font-mono">
-                      {(weights.transitTime * 100).toFixed(0)}%
+                      {(weights.time * 100).toFixed(0)}%
                     </span>
                   </div>
                   <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-center">
@@ -666,7 +675,7 @@ export default function CommandCenterPage() {
 
           <div className="mt-5 pt-4 border-t border-white/10">
             <button
-              onClick={runSimulation}
+              onClick={handleRun}
               disabled={isRunning || !supplyData}
               className="w-full py-2.5 px-4 rounded-xl bg-brand-blue hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md shadow-brand-blue/20 cursor-pointer"
             >
@@ -724,12 +733,12 @@ export default function CommandCenterPage() {
                     </span>
                     <span
                       className={`text-xs font-bold font-mono mt-0.5 block ${
-                        currentDecision.deltaCost > 0 ? "text-red-400" : "text-green-400"
+                        currentDecision.deltas.cost > 0 ? "text-red-400" : "text-green-400"
                       }`}
                     >
-                      {currentDecision.deltaCost > 0
-                        ? `+$${currentDecision.deltaCost.toFixed(0)}`
-                        : `$${currentDecision.deltaCost.toFixed(0)}`}
+                      {currentDecision.deltas.cost > 0
+                        ? `+$${currentDecision.deltas.cost.toFixed(0)}`
+                        : `$${currentDecision.deltas.cost.toFixed(0)}`}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
@@ -738,24 +747,24 @@ export default function CommandCenterPage() {
                     </span>
                     <span
                       className={`text-xs font-bold font-mono mt-0.5 block ${
-                        currentDecision.deltaDays > 0 ? "text-amber-400" : "text-green-400"
+                        currentDecision.deltas.days > 0 ? "text-amber-400" : "text-green-400"
                       }`}
                     >
-                      {currentDecision.deltaDays > 0
-                        ? `+${currentDecision.deltaDays.toFixed(1)}d`
-                        : `${currentDecision.deltaDays.toFixed(1)}d`}
+                      {currentDecision.deltas.days > 0
+                        ? `+${currentDecision.deltas.days.toFixed(1)}d`
+                        : `${currentDecision.deltas.days.toFixed(1)}d`}
                     </span>
                   </div>
                 </div>
 
-                {currentDecision.review && (
+                {currentDecision.reviewer && (
                   <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-xs">
                     <span className="text-[10px] text-gray-400 block">
-                      Reviewed by {currentDecision.review.reviewerName}
+                      Reviewed by {currentDecision.reviewer}
                     </span>
-                    {currentDecision.review.comment && (
+                    {currentDecision.comment && (
                       <p className="text-[11px] text-gray-300 italic mt-0.5">
-                        "{currentDecision.review.comment}"
+                        "{currentDecision.comment}"
                       </p>
                     )}
                   </div>
@@ -972,7 +981,7 @@ export default function CommandCenterPage() {
           <div className="space-y-3">
             {supplierLocations.map((sup) => {
               const isOffline = removedNodeIds.has(sup.id);
-              const reliability = sup.reliability_score ?? 0.85;
+              const reliability = sup.reliability;
               const relPct = (reliability * 100).toFixed(0);
 
               return (

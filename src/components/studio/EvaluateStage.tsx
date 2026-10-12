@@ -90,6 +90,27 @@ export default function EvaluateStage({
   const [completedSteps, setCompletedSteps] = useState<number>(0);
   const onCompleteCalledRef = useRef(false);
 
+  // Reset flag each time this component mounts (new simulation run).
+  // useLayoutEffect runs synchronously before browser paint so the flag
+  // is always false when the first effects fire.
+  React.useLayoutEffect(() => {
+    onCompleteCalledRef.current = false;
+  }, []);
+
+  // If a result already exists when we mount (e.g. navigating to /app/simulate
+  // after a run was triggered from Command Center) skip the animation entirely.
+  useEffect(() => {
+    if (decisionResult !== null && simulationStatus === "completed") {
+      setCompletedSteps(AGENTS.length);
+      if (!onCompleteCalledRef.current) {
+        onCompleteCalledRef.current = true;
+        onComplete();
+      }
+    }
+    // Run once on mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     // Respect prefers-reduced-motion
     const prefersReducedMotion =
@@ -105,7 +126,7 @@ export default function EvaluateStage({
       return;
     }
 
-    // Step choreography
+    // Step choreography – one card every 200ms
     const interval = setInterval(() => {
       setCompletedSteps((prev) => {
         if (prev < AGENTS.length) {
@@ -118,7 +139,7 @@ export default function EvaluateStage({
     return () => clearInterval(interval);
   }, [simulationStatus, onComplete]);
 
-  // Once all steps complete and simulation status is completed, transition to Results
+  // Once all steps complete and simulation is done, transition to Results.
   useEffect(() => {
     if (
       completedSteps >= AGENTS.length &&
@@ -134,6 +155,20 @@ export default function EvaluateStage({
       return () => clearTimeout(timer);
     }
   }, [completedSteps, simulationStatus, onComplete]);
+
+  // Absolute hard cap: if simulation completes but animation hasn't finished
+  // within 2.5 s total, jump to end and call onComplete.
+  useEffect(() => {
+    if (simulationStatus !== "completed") return;
+    const cap = setTimeout(() => {
+      setCompletedSteps(AGENTS.length);
+      if (!onCompleteCalledRef.current) {
+        onCompleteCalledRef.current = true;
+        onComplete();
+      }
+    }, 2500);
+    return () => clearTimeout(cap);
+  }, [simulationStatus, onComplete]);
 
   // Overall progress percentage
   const progressPct = Math.round((completedSteps / AGENTS.length) * 100);

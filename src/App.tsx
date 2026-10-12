@@ -13,6 +13,7 @@ import DataOnboarding from "./components/DataOnboarding";
 import AppShell from "./components/shell/AppShell";
 import RequireAuth from "./components/routing/RequireAuth";
 import RequireDataset from "./components/routing/RequireDataset";
+import { ErrorBoundaryWrapper } from "./components/ui/ErrorBoundary";
 
 import CommandCenterPage from "./pages/CommandCenterPage";
 import NetworkMapPage from "./pages/NetworkMapPage";
@@ -45,36 +46,38 @@ export default function App() {
               }}
             />
 
-            <Routes>
-              {/* Public route */}
-              <Route path="/login" element={<LoginPage />} />
+            <ErrorBoundaryWrapper>
+              <Routes>
+                {/* Public route */}
+                <Route path="/login" element={<LoginPage />} />
 
-              {/* Protected routes */}
-              <Route element={<RequireAuth />}>
-                <Route path="/welcome" element={<IntroPage />} />
-                <Route path="/setup" element={<DataOnboarding />} />
+                {/* Protected routes */}
+                <Route element={<RequireAuth />}>
+                  <Route path="/welcome" element={<IntroPage />} />
+                  <Route path="/setup" element={<DataOnboarding />} />
 
-                {/* Authenticated application area under /app */}
-                <Route path="/app" element={<AppShell />}>
-                  {/* Routes requiring loaded supply chain dataset */}
-                  <Route element={<RequireDataset />}>
-                    <Route index element={<CommandCenterPage />} />
-                    <Route path="map" element={<NetworkMapPage />} />
-                    <Route path="simulate" element={<SimulationPage />} />
-                    <Route path="decisions" element={<DecisionsPage />} />
-                    <Route path="data" element={<DataHubPage />} />
-                    <Route path="audit" element={<AuditPage />} />
+                  {/* Authenticated application area under /app */}
+                  <Route path="/app" element={<AppShell />}>
+                    {/* Routes requiring loaded supply chain dataset */}
+                    <Route element={<RequireDataset />}>
+                      <Route index element={<CommandCenterPage />} />
+                      <Route path="map" element={<NetworkMapPage />} />
+                      <Route path="simulate" element={<SimulationPage />} />
+                      <Route path="decisions" element={<DecisionsPage />} />
+                      <Route path="data" element={<DataHubPage />} />
+                      <Route path="audit" element={<AuditPage />} />
+                    </Route>
+
+                    {/* Settings accessible without a loaded dataset */}
+                    <Route path="settings" element={<SettingsPage />} />
                   </Route>
-
-                  {/* Settings accessible without a loaded dataset */}
-                  <Route path="settings" element={<SettingsPage />} />
                 </Route>
-              </Route>
 
-              {/* Redirections for root & unknown paths */}
-              <Route path="/" element={<Navigate to="/app" replace />} />
-              <Route path="*" element={<Navigate to="/app" replace />} />
-            </Routes>
+                {/* Redirections for root & unknown paths */}
+                <Route path="/" element={<Navigate to="/app" replace />} />
+                <Route path="*" element={<Navigate to="/app" replace />} />
+              </Routes>
+            </ErrorBoundaryWrapper>
           </div>
         </BrowserRouter>
       </AppProvider>

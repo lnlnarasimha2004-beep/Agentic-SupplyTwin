@@ -68,10 +68,32 @@ function FitBounds({
   const map = useMap();
 
   useEffect(() => {
-    window.setTimeout(() => map.invalidateSize(), 0);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      try {
+        if (map.getContainer()) {
+          map.invalidateSize();
+        }
+      } catch {
+        // safely ignore unmounted map
+      }
+    }, 0);
+
     if (bounds && !disabled) {
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+      try {
+        if (map.getContainer()) {
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+        }
+      } catch {
+        // safely ignore unmounted map
+      }
     }
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [bounds, map, refreshKey, disabled]);
 
   return null;
@@ -81,7 +103,13 @@ function FlyToCoords({ coords }: { coords: [number, number] | null }) {
   const map = useMap();
   useEffect(() => {
     if (coords) {
-      map.flyTo(coords, 6, { duration: 1.2 });
+      try {
+        if (map.getContainer()) {
+          map.flyTo(coords, 6, { duration: 1.2 });
+        }
+      } catch {
+        // safely ignore unmounted map
+      }
     }
   }, [coords, map]);
   return null;
@@ -100,8 +128,14 @@ function MapButtons({
       <button
         type="button"
         onClick={() => {
-          map.invalidateSize();
-          if (focusBounds) map.fitBounds(focusBounds, { padding: [50, 50], maxZoom: 7 });
+          try {
+            if (map.getContainer()) {
+              map.invalidateSize();
+              if (focusBounds) map.fitBounds(focusBounds, { padding: [50, 50], maxZoom: 7 });
+            }
+          } catch {
+            // safely ignore
+          }
         }}
         disabled={!focusBounds}
         className="h-10 min-h-[44px] px-3.5 rounded-xl bg-black/75 border border-white/10 text-xs font-bold text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -111,8 +145,14 @@ function MapButtons({
       <button
         type="button"
         onClick={() => {
-          map.invalidateSize();
-          if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+          try {
+            if (map.getContainer()) {
+              map.invalidateSize();
+              if (bounds) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+            }
+          } catch {
+            // safely ignore
+          }
         }}
         className="h-10 min-h-[44px] px-3.5 rounded-xl bg-black/75 border border-white/10 text-xs font-bold text-white hover:bg-white/10 transition-colors cursor-pointer"
       >
@@ -124,11 +164,25 @@ function MapButtons({
 
 function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
   const map = useMapEvents({
-    zoomend: () => onZoom(map.getZoom()),
+    zoomend: () => {
+      try {
+        if (map.getContainer()) {
+          onZoom(map.getZoom());
+        }
+      } catch {
+        // safely ignore
+      }
+    },
   });
 
   useEffect(() => {
-    onZoom(map.getZoom());
+    try {
+      if (map.getContainer()) {
+        onZoom(map.getZoom());
+      }
+    } catch {
+      // safely ignore
+    }
   }, [map, onZoom]);
 
   return null;
@@ -146,23 +200,40 @@ function MapClickHandler({ onDeselect }: { onDeselect?: () => void }) {
 function MapResize({ trigger, activeTab }: { trigger?: boolean; activeTab?: string }) {
   const map = useMap();
   useEffect(() => {
+    let active = true;
+    const safeInvalidate = () => {
+      if (!active) return;
+      try {
+        if (map.getContainer()) {
+          map.invalidateSize();
+        }
+      } catch {
+        // safely ignore unmounted map
+      }
+    };
+
     const handleResize = () => {
-      map.invalidateSize();
+      safeInvalidate();
     };
     const observer = new ResizeObserver(() => {
-      map.invalidateSize();
+      safeInvalidate();
     });
-    const container = map.getContainer();
-    if (container) {
-      observer.observe(container);
+    try {
+      const container = map.getContainer();
+      if (container) {
+        observer.observe(container);
+      }
+    } catch {
+      // safely ignore
     }
     window.addEventListener("resize", handleResize);
 
-    const t1 = window.setTimeout(() => map.invalidateSize(), 50);
-    const t2 = window.setTimeout(() => map.invalidateSize(), 200);
-    const t3 = window.setTimeout(() => map.invalidateSize(), 400);
+    const t1 = window.setTimeout(safeInvalidate, 50);
+    const t2 = window.setTimeout(safeInvalidate, 200);
+    const t3 = window.setTimeout(safeInvalidate, 400);
 
     return () => {
+      active = false;
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);

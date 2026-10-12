@@ -8,4 +8,5 @@ export { default as EmptyState } from "./EmptyState";
 export { default as Skeleton } from "./Skeleton";
 export { default as Drawer } from "./Drawer";
 export { default as DataTable, type ColumnDef, type PageSizeOption, type DataTableProps } from "./DataTable";
+export { default as ErrorBoundary, ErrorBoundaryWrapper } from "./ErrorBoundary";
 

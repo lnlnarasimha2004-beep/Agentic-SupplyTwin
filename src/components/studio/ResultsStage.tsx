@@ -424,7 +424,7 @@ export default function ResultsStage({ result, onNewSimulation }: ResultsStagePr
                   <span className="font-bold text-white">{(best.agentScores.logistics.score * 100).toFixed(0)}%</span>
                 </div>
                 <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                  <span className="text-[10px] text-emerald-400 block">Procure</span>
+                  <span className="text-[10px] text-emerald-400 block truncate">Procurement</span>
                   <span className="font-bold text-white">{(best.agentScores.procurement.score * 100).toFixed(0)}%</span>
                 </div>
                 <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
@@ -461,11 +461,34 @@ export default function ResultsStage({ result, onNewSimulation }: ResultsStagePr
           <div className="flex items-center gap-2 flex-wrap">
             {result.affectedAssets.map((asset) => {
               const tone: StatusTone = asset.kind === "degraded_route" ? "warning" : "danger";
+              if (asset.kind === "removed_node") {
+                const loc = supplyData?.locations.find((l) => l.id === asset.id);
+                return (
+                  <StatusBadge key={`${asset.kind}-${asset.id}`} tone={tone} size="md">
+                    <span>{loc ? `${loc.name} Offline` : `Node ${asset.id} Offline`}</span>
+                    <span className="text-[10px] opacity-75 font-mono">({asset.id})</span>
+                  </StatusBadge>
+                );
+              }
+
+              const r = supplyData?.routes.find((rt) => rt.route_id === asset.id);
+              if (r) {
+                const fromLoc = supplyData?.locations.find((l) => l.id === r.from_id);
+                const toLoc = supplyData?.locations.find((l) => l.id === r.to_id);
+                const fromName = fromLoc?.name ?? r.from_id;
+                const toName = toLoc?.name ?? r.to_id;
+                const statusWord = asset.kind === "removed_route" ? "Blocked" : "Degraded";
+                return (
+                  <StatusBadge key={`${asset.kind}-${asset.id}`} tone={tone} size="md">
+                    <span>{fromName} &gt; {toName} ({r.mode}) {statusWord}</span>
+                    <span className="text-[10px] opacity-75 font-mono">({asset.id})</span>
+                  </StatusBadge>
+                );
+              }
+
               return (
                 <StatusBadge key={`${asset.kind}-${asset.id}`} tone={tone} size="md">
-                  {asset.kind === "removed_node"
-                    ? `Node ${asset.id} Offline`
-                    : asset.kind === "removed_route"
+                  {asset.kind === "removed_route"
                     ? `Route ${asset.id} Blocked`
                     : `Route ${asset.id} Degraded`}
                 </StatusBadge>

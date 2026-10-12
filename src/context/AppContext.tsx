@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useRef, useState } from "react";
+import { createContext, ReactNode, useContext, useRef, useState, useCallback } from "react";
 import { Edge, Node } from "reactflow";
 import { toast } from "sonner";
 import {
@@ -205,7 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ...customScenarios,
   ];
 
-  const logAuditEvent = (eventType: AuditEventType, details: string) => {
+  const logAuditEvent = useCallback((eventType: AuditEventType, details: string) => {
     auditCounterRef.current += 1;
     const entry: AuditEntry = {
       id: `AUD-${String(auditCounterRef.current).padStart(4, "0")}`,
@@ -214,7 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       details,
     };
     setAuditLog((prev) => [entry, ...prev].slice(0, 500));
-  };
+  }, []);
 
   const createDecisionRecord = (
     result: DecisionResult,

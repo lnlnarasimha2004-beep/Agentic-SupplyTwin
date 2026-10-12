@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Printer, Download, X, FileText, CheckCircle2, Clock, XCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useAppContext } from "../context/AppContext";
@@ -13,13 +13,19 @@ interface ActionPlanViewProps {
 
 export default function ActionPlanView({ isOpen, onClose }: ActionPlanViewProps) {
   const { currentDecision, logAuditEvent } = useAppContext();
+  const loggedDecisionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (isOpen && currentDecision) {
-      logAuditEvent(
-        "action_plan_generated",
-        `Operational action plan generated for decision ${currentDecision.id} (${currentDecision.scenarioName})`,
-      );
+      if (loggedDecisionIdRef.current !== currentDecision.id) {
+        loggedDecisionIdRef.current = currentDecision.id;
+        logAuditEvent(
+          "action_plan_generated",
+          `Operational action plan generated for decision ${currentDecision.id} (${currentDecision.scenarioName})`,
+        );
+      }
+    } else if (!isOpen) {
+      loggedDecisionIdRef.current = null;
     }
   }, [isOpen, currentDecision, logAuditEvent]);
 

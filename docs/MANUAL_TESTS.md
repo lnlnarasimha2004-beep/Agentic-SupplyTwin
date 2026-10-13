@@ -144,3 +144,71 @@ Switching routes via the desktop sidebar or tablet rail while a simulation is ac
 ### Expected Result
 - All labels and statistics reflect authentic dataset values and adhere to design system token guidelines.
 
+---
+
+## Flow 6: Decisions & Governance Lifecycle (UI-D1)
+
+### Context & Suspect
+Verification of `/app/decisions`: in-memory decision registry, approval state transitions, detailed Drawer inspection with 4 tabs, and deep-link routing.
+
+### Test Steps
+1. Navigate to `/app/simulate` and run a simulation (e.g., `D01` to `R1`).
+2. Verify the newly generated decision (e.g. `DEC-001`) starts in `Draft` status.
+3. In Results stage, click **"Submit for Approval"** (or navigate to `/app/decisions` and click **"Submit for Approval"** in the drawer).
+4. Navigate to `/app/decisions`:
+   - Verify the **"Awaiting Your Governance Review"** banner appears with `DEC-001`.
+   - Verify the 5 KPI tiles accurately count total decisions and pending reviews.
+5. In the pending banner or main table, click **"Review Decision"**:
+   - Verify `DecisionReviewModal` opens targeting `DEC-001`.
+   - Enter reviewer name (e.g. `Lakki`) and comment, then click **"Approve"**.
+   - Verify status transitions to `Approved`, the record is locked, and the pending banner clears.
+6. Click any row in the main `DataTable`:
+   - Verify `Drawer` opens (size `xl`) with 4 tabs:
+     - **Summary**: Verdict sentence, incident details, destination, evaluation weights, KPI overview, reviewer sign-off.
+     - **Route**: Baseline and disrupted `RouteJourney` components visualising the supply path.
+     - **Impact**: Network-wide impact metrics and full retailer table.
+     - **History**: Vertical audit trail matching this decision ID.
+7. In the Drawer footer, test:
+   - **Action Plan**: Opens `ActionPlanView` for this specific decision and snapshot.
+   - **Export Report**: Downloads formatted decision report text file.
+   - **Open in Studio**: Restores simulation state without recomputation and navigates to `/app/simulate` in Results stage.
+8. Test Deep Linking:
+   - Enter URL `/app/decisions?open=DEC-001` directly in the browser address bar.
+   - Verify the drawer opens automatically for `DEC-001` on page load.
+
+### Expected Result
+- Full decision lifecycle (Draft -> Pending -> Approved/Rejected) operates deterministically in memory without page refreshes or blank screens.
+- Drawer tabs and action modals display snapshot data accurately.
+
+---
+
+## Flow 7: Audit Explorer & Security Compliance (UI-D1)
+
+### Context & Suspect
+Verification of `/app/audit`: live in-memory event stream, CWE-1236 CSV export, client storage compliance self-check, and session clearance.
+
+### Test Steps
+1. Navigate to `/app/audit`.
+2. Verify 5 KPI tiles (Events Logged, Last Event Time, Decisions Logged, Reports & Plans, Persistence Mode "Memory Only").
+3. In **Activity Log** tab:
+   - Toggle between **Table View** and **Timeline View** using the segmented control.
+   - Test category filter chips: **All Events**, **Decisions**, **Scenarios**, **Reports & Plans**, **Data & Admin**.
+   - Test the search filter with query string (e.g. `DEC` or `D01`).
+   - Click **"Export CSV"**:
+     - Verify file downloads with name `supplytwin-audit-log-YYYY-MM-DD.csv`.
+     - Inspect the file and verify formula cells starting with `=`, `+`, `-`, `@` are prepended with single quotes (`'`) for CWE-1236 mitigation.
+4. In **Security Controls** tab:
+   - Examine the **Live Client Storage Self-Check** card.
+   - Click **"Re-scan Storage"** and verify status reads **Compliant** with only `supplytwin_sidebar_collapsed` allowed.
+   - Check the **Implemented vs Planned** security cards, verifying Phase 6 items are labelled with **Planned** status badges.
+5. In **Data Handling & Privacy** tab:
+   - Read the clear-language privacy breakdown (what stays in browser vs what leaves).
+   - Click **"Clear My Data"**:
+     - Verify success toast notification.
+     - Verify dataset, decisions, and history are cleanly purged from memory.
+
+### Expected Result
+- Zero persistent sensitive data exists on disk.
+- Audit logs format safely and reflect all operator actions without duplication.
+
+

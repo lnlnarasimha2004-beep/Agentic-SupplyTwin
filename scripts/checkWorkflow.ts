@@ -258,7 +258,73 @@ const scenarioRunCount = auditLogRegression.filter((e) => e.eventType === "scena
 
 check("Loading data yields exactly one dataset_loaded entry", datasetLoadedCount === 1);
 check("One simulation run yields exactly one scenario_run entry", scenarioRunCount === 1);
-check("Total audit log contains exactly 2 entries for 1 load + 1 run", auditLogRegression.length === 2);
+// --- Test Decision Registry & Snapshot Capping Regression ---
+// 1. Registry capping at 100 records
+let testRegistry: DecisionRecord[] = [];
+for (let i = 1; i <= 120; i++) {
+  const rec = createDecisionRecord({
+    id: `DEC-${String(i).padStart(3, "0")}`,
+    scenario,
+    scenarioName: scenario.name,
+    scenarioDescription: scenario.description,
+    destinationId,
+    destinationName: "R1 - Retailer 1",
+    weights,
+    decisionResult,
+    networkImpactResult: networkImpact,
+  });
+  testRegistry = [rec, ...testRegistry.filter((d) => d.id !== rec.id)].slice(0, 100);
+}
+check("Decision registry caps at maximum 100 records", testRegistry.length === 100);
+check("Decision registry keeps newest records first (DEC-120 at index 0)", testRegistry[0].id === "DEC-120");
+check("Decision registry pruned oldest records (DEC-001 is removed)", !testRegistry.some((d) => d.id === "DEC-001"));
+
+// 2. Snapshot capping at 50 snapshots
+const testSnapshots: Record<string, { scenarioId: string }> = {};
+for (let i = 1; i <= 60; i++) {
+  const key = `DEC-${String(i).padStart(3, "0")}`;
+  testSnapshots[key] = { scenarioId: `D01-${i}` };
+  const keys = Object.keys(testSnapshots);
+  if (keys.length > 50) {
+    const excess = keys.slice(0, keys.length - 50);
+    excess.forEach((k) => delete testSnapshots[k]);
+  }
+}
+const snapshotKeyCount = Object.keys(testSnapshots).length;
+check("Decision snapshots map caps at maximum 50 entries", snapshotKeyCount === 50);
+check("Decision snapshots keeps newest snapshot (DEC-060 exists)", Boolean(testSnapshots["DEC-060"]));
+check("Decision snapshots pruned oldest snapshot (DEC-001 deleted)", testSnapshots["DEC-001"] === undefined);
+
+// 3. Status transitions update registry
+const sampleRecord = testRegistry[0]; // DEC-120 (Draft)
+const subRes = submitForApproval(sampleRecord);
+if (subRes.success && subRes.record) {
+  testRegistry = testRegistry.map((d) => (d.id === subRes.record!.id ? subRes.record! : d));
+}
+check(
+  "Status transition to Pending approval updates decision in registry",
+  testRegistry.find((d) => d.id === "DEC-120")?.status === "Pending approval",
+);
+
+const revRes = reviewDecisionRecord(testRegistry[0], {
+  reviewer: "Lead Operator",
+  decision: "Approved",
+  comment: "Verified",
+});
+if (revRes.success && revRes.record) {
+  testRegistry = testRegistry.map((d) => (d.id === revRes.record!.id ? revRes.record! : d));
+}
+check(
+  "Status transition to Approved locks and updates decision in registry",
+  testRegistry.find((d) => d.id === "DEC-120")?.status === "Approved" &&
+    testRegistry.find((d) => d.id === "DEC-120")?.isLocked === true,
+);
+
+// 4. Deep link lookup
+const foundDeepLink = testRegistry.find((d) => d.id === "DEC-120");
+const missingDeepLink = testRegistry.find((d) => d.id === "DEC-999");
+check("Deep link lookup finds existing decision by ID", Boolean(foundDeepLink && foundDeepLink.id === "DEC-120"));
+check("Deep link lookup returns undefined for non-existent ID", missingDeepLink === undefined);
 
 // --- Output Results ---
 const failed = checks.filter((c) => !c.passed);

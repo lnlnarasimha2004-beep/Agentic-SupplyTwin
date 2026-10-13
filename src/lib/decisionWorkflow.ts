@@ -4,6 +4,14 @@ import type { NetworkImpactResult } from "../engine/networkImpact";
 
 export type DecisionStatus = "Draft" | "Pending approval" | "Approved" | "Rejected";
 
+export interface DecisionSnapshot {
+  decisionResult: DecisionResult;
+  networkImpact: NetworkImpactResult | null;
+  scenario: DisruptionScenario | null;
+  destinationId: string;
+  weights: DecisionWeights;
+}
+
 export interface DecisionRecord {
   id: string;
   timestamp: number;
@@ -46,6 +54,105 @@ export interface ReviewDecisionInput {
 export type WorkflowResult =
   | { success: true; record: DecisionRecord; error?: undefined }
   | { success: false; error: string; record?: undefined };
+
+const money = (val: number) => `$${val.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+const pct = (val: number) => `${(val * 100).toFixed(1)}%`;
+
+export function generateVerdict(result: DecisionResult): string {
+  if (!result.feasible || !result.disrupted) {
+    return "No feasible supply route found reaching destination under current network disruptions.";
+  }
+
+  const isRouteChanged =
+    Boolean(result.baseline) && result.disrupted.pathId !== result.baseline?.pathId;
+
+  const costFormatted = `${result.deltaCost >= 0 ? "+" : ""}${money(result.deltaCost)}`;
+  const daysFormatted = `${result.deltaDays >= 0 ? "+" : ""}${result.deltaDays.toFixed(1)} days`;
+
+  if (!isRouteChanged) {
+    if (result.deltaCost !== 0 || result.deltaDays !== 0) {
+      return `Best route unchanged (${result.disrupted.pathId}); degraded conditions add ${costFormatted} and ${daysFormatted} versus baseline.`;
+    }
+    return `No change to the best route; baseline path (${result.disrupted.pathId}) remains optimal with zero cost or schedule deviation.`;
+  }
+
+  const supplierName = result.disrupted.metrics.supplier.name;
+  return `Rerouted via ${supplierName} (${result.disrupted.pathId}); cost ${costFormatted} and ${daysFormatted} versus baseline.`;
+}
+
+export function formatDecisionReportText(params: {
+  decision: DecisionRecord;
+  snapshot?: DecisionSnapshot | null;
+}): string {
+  const { decision, snapshot } = params;
+  const result = snapshot?.decisionResult ?? decision.decisionResult;
+  const impact = snapshot?.networkImpact ?? decision.networkImpactResult;
+  const best = result?.disrupted;
+  const baseline = result?.baseline;
+  const verdict = result ? generateVerdict(result) : "No result available";
+
+  const networkSection = impact
+    ? [
+        "",
+        "==================================================",
+        "Network-Wide Impact Analysis",
+        "==================================================",
+        `Total Retailers: ${impact.totalRetailers}`,
+        `Retailers Affected: ${impact.retailersAffected} / ${impact.totalRetailers} (${(impact.retailersAffectedRate * 100).toFixed(1)}%)`,
+        `Estimated Weekly Cost Impact: ${money(impact.estimatedWeeklyCostImpact)}`,
+        `Removed Nodes: ${impact.removedNodes.map((n) => `${n.name} (${n.id})`).join(", ") || "None"}`,
+        `Routes Affected: ${impact.removedRoutesCount} removed, ${impact.degradedRoutesCount} degraded`,
+      ]
+    : [];
+
+  const lines = [
+    "Agentic SupplyTwin Simulation Report",
+    `Decision ID: ${decision.id}`,
+    `Status: ${decision.status}`,
+    `Generated: ${new Date().toISOString()}`,
+    "",
+    `Scenario: ${decision.scenarioName}`,
+    `Destination: ${decision.destinationName}`,
+    `Weights: cost ${(decision.weights.cost * 100).toFixed(0)}%, time ${(decision.weights.time * 100).toFixed(0)}%, risk ${(decision.weights.risk * 100).toFixed(0)}%, reliability ${(decision.weights.reliability * 100).toFixed(0)}%`,
+    "",
+    `Verdict: ${verdict}`,
+    "",
+    best
+      ? `Best route: ${best.pathId} | cost ${money(best.metrics.totalCost)} | transit ${best.metrics.totalDays.toFixed(1)}d | risk ${pct(best.metrics.pathRisk)}`
+      : result
+      ? `Best route: ${result.explanation}`
+      : "Best route: unavailable",
+    baseline
+      ? `Baseline: ${baseline.pathId} | cost ${money(baseline.metrics.totalCost)} | transit ${baseline.metrics.totalDays.toFixed(1)}d`
+      : "Baseline: unavailable",
+    result ? `Delta: ${money(result.deltaCost)} | ${result.deltaDays.toFixed(1)} days` : "",
+  ];
+
+  if (decision.reviewer) {
+    lines.push(
+      "",
+      `Reviewed by: ${decision.reviewer}`,
+      decision.comment ? `Reviewer comment: "${decision.comment}"` : "",
+    );
+  }
+
+  if (result) {
+    lines.push(
+      "",
+      "Top Alternatives:",
+      ...result.rankedCandidates.slice(0, 5).map(
+        (c, idx) =>
+          `${idx + 1}. ${c.pathId} | ${c.status} | score ${c.weightedScore.toFixed(3)} | cost ${money(c.metrics.totalCost)} | days ${c.metrics.totalDays.toFixed(1)}`,
+      ),
+      ...networkSection,
+      "",
+      "Log:",
+      ...result.log,
+    );
+  }
+
+  return lines.filter((l) => l !== undefined).join("\n");
+}
 
 export function createDecisionRecord(params: {
   id: string;

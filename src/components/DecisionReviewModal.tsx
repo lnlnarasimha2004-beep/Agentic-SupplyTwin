@@ -1,19 +1,23 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, XCircle, X, AlertCircle, ShieldCheck } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
+import type { DecisionRecord } from "../lib/decisionWorkflow";
 
 interface DecisionReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
+  decision?: DecisionRecord | null;
 }
 
-export default function DecisionReviewModal({ isOpen, onClose }: DecisionReviewModalProps) {
+export default function DecisionReviewModal({ isOpen, onClose, decision }: DecisionReviewModalProps) {
   const { currentDecision, reviewDecision } = useAppContext();
   const [reviewer, setReviewer] = useState("");
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen || !currentDecision) return null;
+  const activeDecision = decision ?? currentDecision;
+
+  if (!isOpen || !activeDecision) return null;
 
   const handleApprove = (e: FormEvent) => {
     e.preventDefault();
@@ -29,7 +33,7 @@ export default function DecisionReviewModal({ isOpen, onClose }: DecisionReviewM
       reviewer: trimmedReviewer,
       comment: comment.trim() || undefined,
       decision: "Approved",
-    });
+    }, activeDecision.id);
 
     if (!res.success) {
       setError(res.error || "Failed to approve decision.");
@@ -60,7 +64,7 @@ export default function DecisionReviewModal({ isOpen, onClose }: DecisionReviewM
       reviewer: trimmedReviewer,
       comment: trimmedComment,
       decision: "Rejected",
-    });
+    }, activeDecision.id);
 
     if (!res.success) {
       setError(res.error || "Failed to reject decision.");
@@ -87,10 +91,10 @@ export default function DecisionReviewModal({ isOpen, onClose }: DecisionReviewM
             </div>
             <div>
               <h2 id="review-decision-title" className="text-sm font-bold text-white">
-                Review Decision - {currentDecision.id}
+                Review Decision - {activeDecision.id}
               </h2>
               <p className="text-[11px] text-gray-400">
-                Scenario: {currentDecision.scenarioName}
+                Scenario: {activeDecision.scenarioName}
               </p>
             </div>
           </div>

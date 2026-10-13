@@ -16,12 +16,13 @@ import {
   DecisionRecord,
   DecisionStatus,
   ReviewDecisionInput,
+  DecisionSnapshot,
   submitForApproval,
   reviewDecisionRecord,
 } from "../lib/decisionWorkflow";
 import type { AuditEntry, AuditEventType } from "../lib/auditLog";
 
-export type { DecisionRecord, DecisionStatus, ReviewDecisionInput };
+export type { DecisionRecord, DecisionStatus, ReviewDecisionInput, DecisionSnapshot };
 export type { AuditEntry, AuditEventType };
 
 interface GraphData {
@@ -61,6 +62,8 @@ interface AppState {
   decisionResult: DecisionResult | null;
   networkImpact: NetworkImpactResult | null;
   currentDecision: DecisionRecord | null;
+  decisions: DecisionRecord[];
+  decisionSnapshots: Record<string, DecisionSnapshot>;
   auditLog: AuditEntry[];
   customScenarios: DisruptionScenario[];
   runHistory: RunHistoryItem[];
@@ -81,8 +84,11 @@ interface AppState {
   rerunHistoryItem: (item: RunHistoryItem) => void;
   clearHistory: () => void;
   selectRetailer: (retailerId: string) => void;
-  submitDecisionForApproval: () => void;
-  reviewDecision: (input: ReviewDecisionInput) => { success: boolean; error?: string };
+  getDecision: (id: string) => DecisionRecord | undefined;
+  getSnapshot: (id: string) => DecisionSnapshot | undefined;
+  restoreRun: (id: string) => void;
+  submitDecisionForApproval: (id?: string) => void;
+  reviewDecision: (input: ReviewDecisionInput, id?: string) => { success: boolean; error?: string };
   logAuditEvent: (eventType: AuditEventType, details: string) => void;
   allScenarios: DisruptionScenario[];
 }
@@ -192,6 +198,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [decisionResult, setDecisionResult] = useState<DecisionResult | null>(null);
   const [networkImpact, setNetworkImpact] = useState<NetworkImpactResult | null>(null);
   const [currentDecision, setCurrentDecision] = useState<DecisionRecord | null>(null);
+  const [decisions, setDecisions] = useState<DecisionRecord[]>([]);
+  const [decisionSnapshots, setDecisionSnapshots] = useState<Record<string, DecisionSnapshot>>({});
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [customScenarios, setCustomScenarios] = useState<DisruptionScenario[]>([]);
   const [runHistory, setRunHistory] = useState<RunHistoryItem[]>([]);
@@ -199,6 +207,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const historyCounterRef = useRef(0);
   const decisionCounterRef = useRef(0);
   const auditCounterRef = useRef(0);
+
+  const getDecision = useCallback(
+    (id: string) => decisions.find((d) => d.id === id),
+    [decisions],
+  );
+
+  const getSnapshot = useCallback(
+    (id: string) => decisionSnapshots[id],
+    [decisionSnapshots],
+  );
+
+  const recordDecisionAndSnapshot = useCallback(
+    (record: DecisionRecord, snapshot: DecisionSnapshot) => {
+      setCurrentDecision(record);
+      setDecisions((prev) => [record, ...prev.filter((d) => d.id !== record.id)].slice(0, 100));
+      setDecisionSnapshots((prev) => {
+        const next = { ...prev, [record.id]: snapshot };
+        const keys = Object.keys(next);
+        if (keys.length > 50) {
+          const excess = keys.slice(0, keys.length - 50);
+          excess.forEach((k) => delete next[k]);
+        }
+        return next;
+      });
+    },
+    [],
+  );
 
   const allScenarios = [
     ...(supplyData?.disruptionScenarios ?? []),
@@ -289,14 +324,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast.success("Run history cleared.");
   };
 
-  const submitDecisionForApproval = () => {
-    if (!currentDecision) return;
-    const res = submitForApproval(currentDecision);
+  const submitDecisionForApproval = useCallback((targetId?: string) => {
+    const target = targetId ? decisions.find((d) => d.id === targetId) : currentDecision;
+    if (!target) return;
+    const res = submitForApproval(target);
     if ("error" in res) {
       toast.error(res.error);
       return;
     }
-    setCurrentDecision(res.record);
+    setDecisions((prev) =>
+      prev.map((d) => (d.id === res.record.id ? res.record : d)),
+    );
+    if (currentDecision?.id === res.record.id) {
+      setCurrentDecision(res.record);
+    }
     setRunHistory((prev) =>
       prev.map((item) =>
         item.decisionId === res.record.id ? { ...item, decisionStatus: res.record.status } : item,
@@ -304,15 +345,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     );
     logAuditEvent("decision_submitted", `Decision ${res.record.id} submitted for approval`);
     toast.info(`Decision ${res.record.id} submitted for approval.`);
-  };
+  }, [decisions, currentDecision, logAuditEvent]);
 
-  const reviewDecision = (input: ReviewDecisionInput): { success: boolean; error?: string } => {
-    if (!currentDecision) return { success: false, error: "No active decision." };
-    const res = reviewDecisionRecord(currentDecision, input);
+  const reviewDecision = useCallback((input: ReviewDecisionInput, targetId?: string): { success: boolean; error?: string } => {
+    const target = targetId ? decisions.find((d) => d.id === targetId) : currentDecision;
+    if (!target) return { success: false, error: "No active decision." };
+    const res = reviewDecisionRecord(target, input);
     if ("error" in res) {
       return { success: false, error: res.error };
     }
-    setCurrentDecision(res.record);
+    setDecisions((prev) =>
+      prev.map((d) => (d.id === res.record.id ? res.record : d)),
+    );
+    if (currentDecision?.id === res.record.id) {
+      setCurrentDecision(res.record);
+    }
     setRunHistory((prev) =>
       prev.map((item) =>
         item.decisionId === res.record.id ? { ...item, decisionStatus: res.record.status } : item,
@@ -332,7 +379,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast.error(`Decision ${res.record.id} rejected.`);
     }
     return { success: true };
-  };
+  }, [decisions, currentDecision, logAuditEvent]);
+
+  const restoreRun = useCallback((id: string) => {
+    const target = decisions.find((d) => d.id === id);
+    const snapshot = decisionSnapshots[id];
+    if (!snapshot) {
+      toast.error(`Snapshot for decision ${id} is not available.`);
+      return;
+    }
+    setScenarioId(snapshot.scenario ? snapshot.scenario.scenario_id : "none");
+    setDestinationId(snapshot.destinationId);
+    setWeightsState(snapshot.weights);
+    setDecisionResult(snapshot.decisionResult);
+    setNetworkImpact(snapshot.networkImpact);
+    if (target) {
+      setCurrentDecision(target);
+    }
+    setSimulationStatus("completed");
+    if (supplyData) {
+      setModifiedGraph(graphForDecision(supplyData, snapshot.decisionResult));
+    }
+    setPreviewPathId(snapshot.decisionResult.disrupted?.pathId ?? null);
+    toast.success(`Restored simulation results for ${id}.`);
+  }, [decisions, decisionSnapshots, supplyData]);
 
 
   const selectRetailer = (retailerId: string) => {
@@ -402,7 +472,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         destName,
         weights,
       );
-      setCurrentDecision(record);
+      recordDecisionAndSnapshot(record, {
+        decisionResult: result,
+        networkImpact: impact,
+        scenario,
+        destinationId,
+        weights: { ...weights },
+      });
 
       historyCounterRef.current += 1;
       const historyItem: RunHistoryItem = {
@@ -480,7 +556,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         destName,
         item.weights,
       );
-      setCurrentDecision(record);
+      recordDecisionAndSnapshot(record, {
+        decisionResult: result,
+        networkImpact: impact,
+        scenario,
+        destinationId: item.destinationId,
+        weights: { ...item.weights },
+      });
 
       historyCounterRef.current += 1;
       const historyItem: RunHistoryItem = {
@@ -555,7 +637,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         destName,
         weights,
       );
-      setCurrentDecision(record);
+      recordDecisionAndSnapshot(record, {
+        decisionResult: result,
+        networkImpact: impact,
+        scenario,
+        destinationId,
+        weights: { ...weights },
+      });
 
       historyCounterRef.current += 1;
       const historyItem: RunHistoryItem = {
@@ -612,6 +700,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPreviewPathId(null);
     setCustomScenarios([]);
     setRunHistory([]);
+    setDecisions([]);
+    setDecisionSnapshots({});
     logAuditEvent(
       "dataset_loaded",
       `Loaded ${source} dataset (${data.locations.length} locations, ${data.routes.length} routes, ${data.disruptionScenarios.length} scenarios)`,
@@ -633,6 +723,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPreviewPathId(null);
     setCustomScenarios([]);
     setRunHistory([]);
+    setDecisions([]);
+    setDecisionSnapshots({});
     logAuditEvent("dataset_cleared", "Supply chain dataset cleared by user");
   };
 
@@ -650,6 +742,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         decisionResult,
         networkImpact,
         currentDecision,
+        decisions,
+        decisionSnapshots,
         auditLog,
         customScenarios,
         runHistory,
@@ -670,6 +764,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         rerunHistoryItem,
         clearHistory,
         selectRetailer,
+        getDecision,
+        getSnapshot,
+        restoreRun,
         submitDecisionForApproval,
         reviewDecision,
         logAuditEvent,

@@ -3,38 +3,55 @@ import { Printer, Download, X, FileText, CheckCircle2, Clock, XCircle, AlertCirc
 import { toast } from "sonner";
 import { useAppContext } from "../context/AppContext";
 import { generateActionPlan, formatActionPlanText } from "../lib/actionPlan";
+import type { DecisionRecord, DecisionSnapshot } from "../lib/decisionWorkflow";
 
 const money = (val: number) => `$${val.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 
 interface ActionPlanViewProps {
   isOpen: boolean;
   onClose: () => void;
+  decision?: DecisionRecord | null;
+  snapshot?: DecisionSnapshot | null;
 }
 
-export default function ActionPlanView({ isOpen, onClose }: ActionPlanViewProps) {
+export default function ActionPlanView({ isOpen, onClose, decision, snapshot }: ActionPlanViewProps) {
   const { currentDecision, logAuditEvent } = useAppContext();
   const loggedDecisionIdRef = useRef<string | null>(null);
 
+  const activeDecision = decision ?? currentDecision;
+
+  const effectiveDecision = useMemo(() => {
+    if (!activeDecision) return null;
+    if (snapshot) {
+      return {
+        ...activeDecision,
+        decisionResult: activeDecision.decisionResult ?? snapshot.decisionResult,
+        networkImpactResult: activeDecision.networkImpactResult ?? snapshot.networkImpact,
+      };
+    }
+    return activeDecision;
+  }, [activeDecision, snapshot]);
+
   useEffect(() => {
-    if (isOpen && currentDecision) {
-      if (loggedDecisionIdRef.current !== currentDecision.id) {
-        loggedDecisionIdRef.current = currentDecision.id;
+    if (isOpen && effectiveDecision) {
+      if (loggedDecisionIdRef.current !== effectiveDecision.id) {
+        loggedDecisionIdRef.current = effectiveDecision.id;
         logAuditEvent(
           "action_plan_generated",
-          `Operational action plan generated for decision ${currentDecision.id} (${currentDecision.scenarioName})`,
+          `Operational action plan generated for decision ${effectiveDecision.id} (${effectiveDecision.scenarioName})`,
         );
       }
     } else if (!isOpen) {
       loggedDecisionIdRef.current = null;
     }
-  }, [isOpen, currentDecision, logAuditEvent]);
+  }, [isOpen, effectiveDecision, logAuditEvent]);
 
   const plan = useMemo(() => {
-    if (!currentDecision) return null;
-    return generateActionPlan(currentDecision);
-  }, [currentDecision]);
+    if (!effectiveDecision) return null;
+    return generateActionPlan(effectiveDecision);
+  }, [effectiveDecision]);
 
-  if (!isOpen || !plan || !currentDecision) return null;
+  if (!isOpen || !plan || !effectiveDecision) return null;
 
   const handleDownloadTxt = () => {
     const text = formatActionPlanText(plan);

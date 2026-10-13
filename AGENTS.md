@@ -14,7 +14,7 @@ Route Map:
   - `/app/simulate`: Simulation Studio (guided 3-stage studio: Configure, Evaluate, Results Overview).
   - `/app/decisions`: Decisions & Governance (formal decision records, approvals, action plans).
   - `/app/data`: Data Hub (dataset summary, facility and route `DataTable` explorers).
-  - `/app/audit`: Audit & Security (tamper-evident activity logs, CSV exports).
+  - `/app/audit`: Audit & Security (chronological activity log, CSV exports).
   - `/app/settings`: Settings (operator profile, active session, data clearance).
 
 Studio Structure (`src/components/studio/`):
@@ -55,3 +55,5 @@ Rules:
 - Map tiles need VITE_CARTO_API_KEY in .env.local (never commit it).
 
 Roadmap: Phase 0-3 done (types/parser, upload onboarding, decision engine, map). Phase 4 done (mobile layout & tablet drawer). Phase 5 done (disruption workflow + roles + audit log + action plan). UI-A done (multi-page application shell, routing, component kit, Data Hub). UI-B done (real Command Center with 5 KPI tiles, compact preview, active alerts, quick runs; dedicated Network Map with full-bleed viewport, layers/filters, inspection Drawer, result strip). UI-C1 done (Simulation Studio guided workflow: Configure, Evaluate, Results Overview, RouteJourney). UI-D1 done (Decisions & Governance in-memory registry, approval workflow, 4-tab decision Drawer, deep linking; Audit & Security with 5 KPIs, Table/Timeline views, CWE-1236 CSV export, client storage self-check). Next: UI-C2 Results full tabs (Routes Matrix, Network Impact, Financials, Audit Log), Phase 6 secure backend + opt-in anonymised AI explanations, Phase 7 deploy.
+
+Pre-review cleanup: login demo-credential helper removed, Security Controls shows implemented controls only, audit trail wording changed to "chronological", noise overlay now self-contained, README rewritten.

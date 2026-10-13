@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Link } from "react-router-dom";
 import {
   ShieldAlert,
-  ArrowRight,
   Download,
   Clock,
   ShieldCheck,
@@ -10,15 +8,10 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   AlertTriangle,
-  Lock,
-  Layers,
   Database,
   Trash2,
-  Eye,
-  ServerOff,
   Globe2,
   RefreshCw,
-  Terminal,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -251,7 +244,7 @@ export default function AuditPage() {
     <div className="space-y-6">
       <PageHeader
         title="Audit & Security"
-        subtitle="Tamper-evident activity logs, formula-injection safe CSV exports, and browser security compliance."
+        subtitle="Chronological activity logs, formula-injection safe CSV exports, and browser security compliance."
         actions={
           <button
             type="button"
@@ -499,122 +492,62 @@ export default function AuditPage() {
             </div>
           </Card>
 
-          {/* Implemented vs Planned Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Implemented Controls */}
-            <Card variant="glass" className="p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-green-400" />
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Implemented Security Controls
-                  </h3>
+          {/* Implemented Controls */}
+          <Card variant="glass" className="p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-green-400" />
+                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                  Implemented Security Controls
+                </h3>
+              </div>
+              <StatusBadge tone="success" size="sm">
+                Active
+              </StatusBadge>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>Zero Server Retention (Volatile Memory Execution)</span>
+                  <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
                 </div>
-                <StatusBadge tone="success" size="sm">
-                  Active
-                </StatusBadge>
+                <p className="text-gray-400">
+                  All supply chain models, network matrices, simulation algorithms, and multi-agent evaluations execute entirely in browser Web APIs. No payload is ever sent to external API gateways.
+                </p>
               </div>
 
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-white flex items-center justify-between">
-                    <span>Zero Server Retention (Volatile Memory Execution)</span>
-                    <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    All supply chain models, network matrices, simulation algorithms, and multi-agent evaluations execute entirely in browser Web APIs. No payload is ever sent to external API gateways.
-                  </p>
+              <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>CWE-1236 CSV Formula Neutralization</span>
+                  <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
                 </div>
-
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-white flex items-center justify-between">
-                    <span>CWE-1236 CSV Formula Neutralization</span>
-                    <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    All CSV exports sanitize cells beginning with <code className="text-gray-300">=, +, -, @</code> to prevent spreadsheet formula injection attacks when opened in Microsoft Excel or LibreOffice.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-white flex items-center justify-between">
-                    <span>Deterministic Agent Scoring</span>
-                    <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    Logistics, Procurement, Finance, and Risk algorithms produce deterministic, reproducible evaluations without hallucinated values or random weight fluctuations.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-white flex items-center justify-between">
-                    <span>Tamper-Evident Session Audit Trail</span>
-                    <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    Every dataset import, incident trigger, approval transition, and plan generation generates an in-memory chronological audit event with monotonic identifier sequencing.
-                  </p>
-                </div>
-              </div>
-            </Card>
-
-            {/* Planned Controls (Phase 6) */}
-            <Card variant="glass" className="p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-brand-purple" />
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Planned Security Controls (Phase 6)
-                  </h3>
-                </div>
-                <StatusBadge tone="neutral" size="sm">
-                  Planned
-                </StatusBadge>
+                <p className="text-gray-400">
+                  All CSV exports sanitize cells beginning with <code className="text-gray-300">=, +, -, @</code> to prevent spreadsheet formula injection attacks when opened in Microsoft Excel or LibreOffice.
+                </p>
               </div>
 
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-gray-200 flex items-center justify-between">
-                    <span>Opt-In Anonymized AI Explanation Engine</span>
-                    <StatusBadge tone="neutral" size="sm">Planned</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    Secure proxy layer with zero-retention contractual SLA to synthesize natural language explanations from scrubbed, anonymized metrics without leaking vendor names.
-                  </p>
+              <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>Deterministic Agent Scoring</span>
+                  <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
                 </div>
-
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-gray-200 flex items-center justify-between">
-                    <span>Cryptographic Merkle Tree Audit Verification</span>
-                    <StatusBadge tone="neutral" size="sm">Planned</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    Cryptographic hash chaining of decision events ensuring audit logs are mathematically verifiable against post-hoc tampering or deletion.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-gray-200 flex items-center justify-between">
-                    <span>Multi-Party Ed25519 Digital Signatures</span>
-                    <StatusBadge tone="neutral" size="sm">Planned</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    Cryptographic signature verification for governance approvals, binding decision records to hardware security keys or enterprise SSO certificates.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
-                  <div className="font-bold text-gray-200 flex items-center justify-between">
-                    <span>Role-Based Access Control (RBAC) & SSO Integration</span>
-                    <StatusBadge tone="neutral" size="sm">Planned</StatusBadge>
-                  </div>
-                  <p className="text-gray-400">
-                    SAML 2.0 / OIDC enterprise authentication with strict separation of Operator, Auditor, and Executive sign-off permissions.
-                  </p>
-                </div>
+                <p className="text-gray-400">
+                  Logistics, Procurement, Finance, and Risk algorithms produce deterministic, reproducible evaluations without hallucinated values or random weight fluctuations.
+                </p>
               </div>
-            </Card>
-          </div>
+
+              <div className="p-3 rounded-xl bg-neutral-900 border border-white/10 space-y-1">
+                <div className="font-bold text-white flex items-center justify-between">
+                  <span>Chronological Session Audit Trail</span>
+                  <StatusBadge tone="success" size="sm">Implemented</StatusBadge>
+                </div>
+                <p className="text-gray-400">
+                  Every dataset import, incident trigger, approval transition, and plan generation creates an in-memory, time-ordered audit event with monotonic identifier sequencing.
+                </p>
+              </div>
+            </div>
+          </Card>
         </div>
       )}
 
@@ -652,13 +585,13 @@ export default function AuditPage() {
               </div>
               <ul className="space-y-2 text-xs text-gray-300 list-disc list-inside">
                 <li>
-                  <strong>Map Tile Requests Only:</strong> When viewing the network map, standard Carto / OpenStreetMap raster tile image requests (XYZ coordinates) are fetched.
+                  <strong>Map Tile & Web Font Requests Only:</strong> When using the application, only standard Carto / OpenStreetMap raster tile image requests (XYZ coordinates) and font assets are fetched over the network.
                 </li>
                 <li>
                   <strong>Zero Node Coordinates Sent:</strong> Tile requests do not include your facility names, cargo types, suppliers, or route overlays.
                 </li>
                 <li>
-                  <strong>No Analytics Trackers:</strong> No marketing pixels, telemetry trackers, or third-party session recordings are loaded.
+                  <strong>No Analytics Trackers or Third-Party Endpoints:</strong> No marketing pixels, telemetry trackers, external AI endpoints, or third-party session recordings are loaded.
                 </li>
               </ul>
             </Card>

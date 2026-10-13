@@ -9,11 +9,15 @@ This document details test procedures for verifying stability, preventing blank-
 1. Start development server: `npm run dev`
 2. Open modern browser (Chrome, Firefox, Safari, or Edge)
 3. Navigate to `http://localhost:5173/login`
-4. Log in using prototype credentials:
+4. Verify login page displays no credentials:
+   - No demo credentials quick-fill buttons or helper badges.
+   - Username placeholder reads `"Enter username"` without example credentials.
+   - No passwords, tooltips, or hint text reveal prototype credentials.
+5. Log in using prototype credentials:
    - **Operator ID**: `Lakki`
    - **Password**: `Lakki1234`
-5. On the Data Onboarding screen (`/setup`), click **"Load VoltEdge Electronics Demo"**
-6. Verify redirect to the Command Center (`/app`) with 23 facilities and 48 corridors loaded
+6. On the Data Onboarding screen (`/setup`), click **"Load VoltEdge Electronics Demo"**
+7. Verify redirect to the Command Center (`/app`) with 23 facilities and 48 corridors loaded
 
 ---
 
@@ -200,7 +204,7 @@ Verification of `/app/audit`: live in-memory event stream, CWE-1236 CSV export, 
 4. In **Security Controls** tab:
    - Examine the **Live Client Storage Self-Check** card.
    - Click **"Re-scan Storage"** and verify status reads **Compliant** with only `supplytwin_sidebar_collapsed` allowed.
-   - Check the **Implemented vs Planned** security cards, verifying Phase 6 items are labelled with **Planned** status badges.
+   - Check the **Implemented Security Controls** card: verify all implemented controls are displayed in a responsive grid, and verify there are no "Planned" items or cards anywhere on the tab.
 5. In **Data Handling & Privacy** tab:
    - Read the clear-language privacy breakdown (what stays in browser vs what leaves).
    - Click **"Clear My Data"**:

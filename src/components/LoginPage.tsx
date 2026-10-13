@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Lock, User, KeyRound, AlertCircle, ChevronRight, Sparkles } from "lucide-react";
+import { Lock, User, KeyRound, AlertCircle, ChevronRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useAppContext } from "../context/AppContext";
 
@@ -63,12 +63,6 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     }
   };
 
-  const handleQuickFill = () => {
-    setUsername("Lakki");
-    setPassword("Lakki1234");
-    setError("");
-  };
-
   return (
     <div className="relative z-10 flex items-center justify-center min-h-dvh w-full px-4 py-6">
       <motion.div
@@ -110,7 +104,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="w-full bg-white/5 border border-white/10 rounded-2xl py-3.5 pl-12 pr-4 text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue/50 transition-all placeholder:text-gray-600 text-sm"
-                    placeholder="Enter username (e.g. Lakki)"
+                    placeholder="Enter username"
                     required
                   />
                 </div>
@@ -168,18 +162,6 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   )}
                 </div>
               </button>
-
-              {/* Quick Fill Demo Helper Button */}
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={handleQuickFill}
-                  className="w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300 hover:text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-brand-blue" />
-                  <span>Fill Demo Credentials (Lakki / Lakki1234)</span>
-                </button>
-              </div>
             </form>
 
             <div className="mt-8 pt-6 border-t border-white/5 text-center">
